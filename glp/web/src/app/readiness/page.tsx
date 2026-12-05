@@ -22,6 +22,15 @@ const FIELDS: [string, string, string, string, string][] = [
   ["uncertainty_pct", "Độ bất định suất tiêu hao", "Consumption uncertainty", "±%", "±%"],
 ];
 
+/* FR6 (tuỳ chọn): đơn giá do người dùng nhập, máy chủ không tự điền giá */
+const ECON: [string, string, string, string, string][] = [
+  ["diesel_price_vnd_per_l", "Giá diesel", "Diesel price", "đồng/L", "VND/L"],
+  ["electricity_price_vnd_per_kwh", "Giá điện", "Electricity price", "đồng/kWh", "VND/kWh"],
+  ["electricity_price_high_vnd_per_kwh", "Giá điện nếu tăng (độ nhạy)", "Higher electricity price (sensitivity)", "đồng/kWh", "VND/kWh"],
+  ["incremental_capex_per_vehicle_vnd", "CAPEX tăng thêm mỗi xe so với xe diesel", "Incremental CAPEX per vehicle vs diesel", "đồng", "VND"],
+];
+const EXCLUDES_EN = ["charging and other downtime", "maintenance", "financing costs (interest, fees)", "residual value of old and new vehicles"];
+
 const SECTIONS: [string, string][] = [
   ["Hồ sơ doanh nghiệp", "Company profile"], ["Baseline đội xe", "Fleet baseline"], ["Baseline phát thải kèm DQI (CSV + PDF báo cáo)", "Emission baseline with DQI (CSV + PDF report)"],
   ["Kế hoạch đầu tư (input kịch bản)", "Investment plan (scenario inputs)"], ["Kết quả kịch bản", "Scenario results"],
@@ -42,21 +51,23 @@ export default function ReadinessPage() {
 }
 
 function Inner() {
-  const { tick } = useApp();
+  const { tick, me, refresh } = useApp();
   const { tr, lang } = useI18n();
   const { data: defaults } = useApi<any>("/scenario/defaults", [tick]);
   const { data: reports } = useApi<any[]>("/reports", [tick]);
   const { data: dash } = useApi<any>("/dashboard", [tick]);
+  const { data: packs } = useApi<any[]>("/packs", [tick]);
   const [f, setF] = useState<Record<string, string> | null>(null);
   const [res, setRes] = useState<any>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState("");
   const [hash, setHash] = useState("");
   useEffect(() => {
-    if (defaults && !f) setF(Object.fromEntries(FIELDS.map(([k]) => [k, defaults[k] ?? ""])));
+    if (defaults && !f) setF(Object.fromEntries([...FIELDS, ...ECON].map(([k]) => [k, defaults[k] ?? ""])));
   }, [defaults, f]);
-  if (!defaults || !reports || !f) return <Loading />;
+  if (!defaults || !reports || !packs || !f) return <Loading />;
   const live = reports.filter((r) => r.status !== "SUPERSEDED");
+  const owner = me?.role === "OWNER";
 
   async function simulate(e: React.FormEvent) {
     e.preventDefault();
@@ -71,16 +82,20 @@ function Inner() {
       setBusy("");
     }
   }
-  async function pack(id: number) {
-    setBusy(`p${id}`);
+  async function run(key: string, fn: () => Promise<void>) {
+    setBusy(key);
+    setErr("");
     try {
-      setHash((await download(`/reports/${id}/readiness-pack.zip`, "readiness-pack.zip")) ?? "");
+      await fn();
     } catch (x) {
       setErr(errorText(x));
     } finally {
       setBusy("");
     }
   }
+  const draft = (id: number) => run(`p${id}`, async () => setHash((await download(`/reports/${id}/readiness-pack.zip`, "readiness-pack-ban-nhap.zip")) ?? ""));
+  const freeze = (id: number) => run(`f${id}`, async () => { await api(`/reports/${id}/packs`, { method: "POST" }); refresh(); });
+  const frozen = (id: number) => run(`z${id}`, async () => setHash((await download(`/packs/${id}/pack.zip`, "readiness-pack.zip")) ?? ""));
 
   return (
     <>
@@ -92,6 +107,12 @@ function Inner() {
         </div>
         <form onSubmit={simulate} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {FIELDS.map(([k, vi, en, uvi, uen]) => (
+            <Field key={k} label={`${tr(vi, en)} (${tr(uvi, uen)})`}>
+              <input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} inputMode="decimal" className={inputCls} />
+            </Field>
+          ))}
+          <p className="m-0 text-[13.5px] font-semibold sm:col-span-2 lg:col-span-4">{tr("Hoàn vốn theo chi phí năng lượng (tuỳ chọn, nhập đủ 3 ô đầu hoặc để trống cả 4)", "Energy-cost payback (optional: fill the first three or leave all four empty)")}</p>
+          {ECON.map(([k, vi, en, uvi, uen]) => (
             <Field key={k} label={`${tr(vi, en)} (${tr(uvi, uen)})`}>
               <input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} inputMode="decimal" className={inputCls} />
             </Field>
@@ -112,6 +133,20 @@ function Inner() {
               <Kpi label="CAPEX" value={tr(`${vn(Number(res.capex_total_vnd) / 1e9, 2)} tỷ`, `VND ${vn(Number(res.capex_total_vnd) / 1e9, 2)} bn`)}
                 sub={res.capex_vnd_per_tco2e_year ? tr(`${vn(Number(res.capex_vnd_per_tco2e_year) / 1e6, 1)} triệu đồng cho mỗi tCO2e giảm/năm`, `VND ${vn(Number(res.capex_vnd_per_tco2e_year) / 1e6, 1)} m per tCO2e reduced per year`) : tr("Không giảm được phát thải với giả định này", "No reduction under these assumptions")} />
             </div>
+            {res.economics && (
+              <div className="flex flex-col gap-2 rounded-[10px] bg-page px-4 py-3">
+                <p className="m-0 text-[14px] font-semibold">{tr(res.economics.label, "Payback on energy cost only: a screening aid, not an investment appraisal or a credit decision")}</p>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <Kpi label={tr("Chi phí diesel/năm", "Diesel cost/year")} value={tr(`${vn(Number(res.economics.diesel_cost_vnd_per_year) / 1e6, 0)} triệu`, `VND ${vn(Number(res.economics.diesel_cost_vnd_per_year) / 1e6, 0)} m`)} />
+                  {res.economics.cases.map((c: any) => (
+                    <Kpi key={c.electricity_price_vnd_per_kwh} label={tr(`Điện ${vn(c.electricity_price_vnd_per_kwh, 0)} đ/kWh`, `Electricity VND ${vn(c.electricity_price_vnd_per_kwh, 0)}/kWh`)}
+                      value={c.payback_years ? tr(`${vn(c.payback_years, 2)} năm`, `${vn(c.payback_years, 2)} years`) : tr("Không hoàn vốn", "No payback")}
+                      sub={tr(`Tiết kiệm ${vn(Number(c.energy_saving_vnd_per_year) / 1e6, 0)} triệu/năm`, `Saving VND ${vn(Number(c.energy_saving_vnd_per_year) / 1e6, 0)} m/year`)} />
+                  ))}
+                </div>
+                <p className="m-0 text-[13px] text-muted">{tr("Chưa tính", "Excludes")}: {(lang === "en" ? EXCLUDES_EN : res.economics.excludes).join("; ")}. {tr("Tiết kiệm ≤ 0 thì không có thời gian hoàn vốn hữu hạn.", "Savings ≤ 0 means no finite payback.")}</p>
+              </div>
+            )}
             {lang !== "en" && <ul className="m-0 pl-5 text-[13.5px] text-muted">{res.assumptions.map((a: string) => <li key={a}>{a}</li>)}</ul>}
             <p className="m-0 text-[13px] text-muted">{tr("Đã lưu input này làm “kế hoạch đầu tư” trong Readiness Pack.", "These inputs were saved as the “investment plan” in the Readiness Pack.")}</p>
           </div>
@@ -133,7 +168,7 @@ function Inner() {
       <Card className="flex flex-col gap-4 !p-5">
         <div className="flex flex-col gap-1">
           <h2 className="m-0 text-[18px] font-bold">Green Fleet Financing Readiness Pack</h2>
-          <p className="m-0 text-[14px] text-muted">{tr("Gói ZIP tải về, gồm 8 phần kèm manifest SHA-256 từng tệp. Bản demo chưa chia sẻ trực tiếp cho ngân hàng; doanh nghiệp tự gửi gói.", "A downloadable ZIP with 8 sections and a SHA-256 manifest of every file. The demo does not share directly with banks; the company sends the pack itself.")}</p>
+          <p className="m-0 text-[14px] text-muted">{tr("Gói ZIP gồm 8 phần kèm manifest SHA-256 từng tệp. Bản nháp dựng lại từ dữ liệu hiện tại mỗi lần tải nên có thể đổi. Owner “chốt gói” để có phiên bản bất biến: sửa hồ sơ hay đội xe sau đó không làm đổi gói đã chốt. Chưa chia sẻ trực tiếp cho ngân hàng; doanh nghiệp tự gửi gói.", "A ZIP with 8 sections and a SHA-256 manifest of every file. The draft is rebuilt from current data on every download, so it can change. The owner “freezes” a pack to get an immutable version: later profile or fleet edits do not change it. No direct bank sharing yet; the company sends the pack itself.")}</p>
         </div>
         <ol className="m-0 grid gap-1 pl-5 text-[14px] md:grid-cols-2">{SECTIONS.map(([vi, en]) => <li key={vi}>{tr(vi, en)}</li>)}</ol>
         {live.length === 0 ? <Notice>{tr("Cần một báo cáo trước.", "A report is needed first.")} <Link href="/reports">{tr("Tính và tạo báo cáo", "Calculate and create a report")}</Link>.</Notice> : (
@@ -141,9 +176,30 @@ function Inner() {
             {live.map((r) => (
               <div key={r.id} className="flex flex-wrap items-center gap-3 rounded-[10px] bg-page px-4 py-2.5">
                 <b>{monthLabel(r.period)} · {tr("phiên bản", "version")} {r.version}</b><StateBadge s={r.status} />
-                <Button className="ml-auto" busy={busy === `p${r.id}`} onClick={() => pack(r.id)}>{tr("Tải Readiness Pack", "Download Readiness Pack")}</Button>
+                <div className="ml-auto flex flex-wrap gap-2">
+                  <Button variant="ghost" busy={busy === `p${r.id}`} onClick={() => draft(r.id)}>{tr("Tải bản nháp", "Download draft")}</Button>
+                  {owner && (r.status === "REVIEW" || r.status === "PUBLISHED") && (
+                    <Button busy={busy === `f${r.id}`} onClick={() => freeze(r.id)}>{tr("Chốt gói", "Freeze pack")}</Button>
+                  )}
+                </div>
               </div>
             ))}
+            {!owner && <p className="m-0 text-[13px] text-muted">{tr("Chỉ Owner chốt được gói.", "Only the owner can freeze a pack.")}</p>}
+            {packs.length > 0 && (
+              <div className="flex flex-col gap-2">
+                <h3 className="m-0 mt-2 text-[15px] font-bold">{tr("Gói đã chốt", "Frozen packs")}</h3>
+                {packs.map((p) => (
+                  <div key={p.id} className="flex flex-wrap items-center gap-3 rounded-[10px] bg-page px-4 py-2.5">
+                    <b>{monthLabel(p.period)} · {tr("gói", "pack")} v{p.version}</b><StateBadge s={p.status} />
+                    <span className={`text-[13px] ${p.external_ok ? "text-brand" : "text-bad"}`}>
+                      {p.external_ok ? tr("Dùng được bên ngoài", "Usable externally") : tr(`Chỉ rà soát nội bộ: ${p.blockers.join(", ")}`, `Internal review only: ${p.blockers.join(", ")}`)}
+                    </span>
+                    <span className="font-mono text-[12px] text-muted" title={p.zip_sha256}>{p.zip_sha256.slice(0, 12)}…</span>
+                    <Button className="ml-auto" busy={busy === `z${p.id}`} onClick={() => frozen(p.id)}>{tr("Tải gói đã chốt", "Download frozen pack")}</Button>
+                  </div>
+                ))}
+              </div>
+            )}
             {hash && <p className="m-0 text-[13px] text-muted">{tr("Đã tải. SHA-256 của gói:", "Downloaded. Pack SHA-256:")} <span className="font-mono">{hash}</span></p>}
           </div>
         )}

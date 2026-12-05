@@ -36,7 +36,7 @@ Legend: `USED`=in repo now (evidence file) · `PLAN`=SPEC §5.1 target, not yet 
 ### Testing
 | Tool | Version | Use |
 |---|---|---|
-| pytest | 9.2.0 | 30 backend tests |
+| pytest | 9.2.0 | 37 backend tests (incl. `test_round2.py`) |
 | Hypothesis | 6.170.15 | property tests (DQI, allocation) |
 | httpx + FastAPI TestClient | 0.28.1 | API flow tests |
 | Frontend tests | none | – |
@@ -49,6 +49,8 @@ Legend: `USED`=in repo now (evidence file) · `PLAN`=SPEC §5.1 target, not yet 
 | Kubernetes / minikube | 1 replica, PVC 2Gi, NodePort 30080, probes | k8s/glp.yaml |
 | cloudflared (Quick Tunnel) | temporary public https link `*.trycloudflare.com` | scripts/public-link.sh |
 | Bash scripts | dev / run-local / public-link | scripts/ |
+| GitHub Actions | CI: pytest (py3.12, uv 0.13.5, pango libs) + Next static build/tsc (node 22) | .github/workflows/ci.yml |
+| GitHub Projects | sprint board (Round 2: 2-week sprints) | VERIFY board exists |
 | Git + GitHub | remote `khoapham2550104-netizen/LogisTrust` | `git remote -v` |
 | Render (documented, not configured in repo) | optional fixed demo host | README |
 | Claude Code (AI coding agent) | development assistance, docs | `.claude/launch.json`, these docs. Which model(s)/how much code was AI-written: VERIFY |

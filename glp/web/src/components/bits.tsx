@@ -60,7 +60,7 @@ const STATE: Record<string, [Tone, string, string]> = {
   COMPLETED: ["ok", "Hoàn tất", "Completed"], COMPLETED_WITH_WARNINGS: ["warn", "Hoàn tất, có dòng lỗi", "Completed with row errors"],
   FAILED: ["bad", "Thất bại", "Failed"], REVERTED: ["neutral", "Đã hoàn tác", "Reverted"],
   REVIEWED: ["ok", "Đã duyệt", "Reviewed"], DRAFT: ["neutral", "Nháp", "Draft"], REVIEW: ["info", "Chờ duyệt", "In review"], PUBLISHED: ["ok", "Đã phát hành", "Published"],
-  SUPERSEDED: ["neutral", "Đã thay thế", "Superseded"], OPEN: ["warn", "Đang mở", "Open"], RESOLVED: ["ok", "Đã xử lý", "Resolved"], APPROVED: ["ok", "Đã duyệt", "Approved"],
+  SUPERSEDED: ["neutral", "Đã thay thế", "Superseded"], FROZEN: ["ok", "Đã chốt", "Frozen"], OPEN: ["warn", "Đang mở", "Open"], RESOLVED: ["ok", "Đã xử lý", "Resolved"], APPROVED: ["ok", "Đã duyệt", "Approved"],
   RETIRED: ["neutral", "Ngừng dùng", "Retired"],
 };
 export const StateBadge = ({ s }: { s: string }) => {

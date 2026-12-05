@@ -11,22 +11,22 @@ Legend: `NOW`=needed by current code · `PILOT`=needed for M2/M3 · `LATER`=M4/a
 | D. Paid / go-live (M3/M4) | C + billing + monitoring hardening | + PayOS, e-invoice, SMTP | real |
 
 ## 2. Servers / hosted components for the complete web app (level C/D)
-All in a VN region. Provider candidates (VERIFY, none chosen — T0.7): Viettel IDC, FPT Cloud, VNG Cloud, CMC Cloud, or other VN DC.
+All in a VN region. Round 2 team choice: **Viettel Cloud** (Linux VM, PostgreSQL, object storage, backup) with partner region approval — quote not yet obtained (VERIFY). Proposed infra ceiling **VND 3m/month** (pilot: 150 vehicles, 10,000 rows, 5 Mbps). Other candidates kept as fallback: FPT Cloud, VNG Cloud, CMC Cloud.
 | Component | Purpose | Status | Sizing / note |
 |---|---|---|---|
 | App host (VM, Docker Compose; K8s later) | FastAPI API + static web (+ worker) | NOW (image exists) | app container: requests 100m CPU/256Mi, limit 1 CPU/1Gi (k8s/glp.yaml); VM size VERIFY after load test T13.2 |
 | Reverse proxy + TLS | Traefik or Nginx (SPEC); Let's Encrypt or provider cert | PILOT | – |
 | PostgreSQL 16 + PostGIS + pgvector | primary DB, RLS, GPS partitions, vectors | PILOT (driver works now) | managed or self-hosted; extensions must be available on chosen provider — VERIFY |
-| Redis | Celery broker/result, rate limits | PILOT (T4.2) | small instance |
-| Celery worker + beat | imports, PDF, packs, PayOS reconciliation | PILOT | same image, different command |
-| S3-compatible object storage (VN) with object lock | raw uploads (quarantine bucket), snapshots, reports | PILOT | object-lock support must be confirmed — VERIFY |
+| Redis | rate limits (TX.2); Celery only if ever adopted | LATER | Round 2: not needed for pilot |
+| Worker (same image) + PostgreSQL job queue | PDF/import offload | ONLY IF p95 targets miss (T1.13) | Round 2 replaces Celery+Redis default |
+| S3-compatible private object storage (VN) with object lock | raw uploads, frozen Pack files (now local `DATA_DIR/packs`), reports | PILOT (T1.12) | serve by manifest id only; object-lock support must be confirmed — VERIFY |
 | Keycloak | OIDC login, MFA, brute-force protection | PILOT (if D-11 = Keycloak) | needs its own DB schema + SMTP |
 | ClamAV daemon (clamd) | malware scan | PILOT | signature updates need outbound access to ClamAV mirrors |
 | Vault / OpenBao or VN cloud KMS | secrets: PayOS keys, GPS creds, encryption keys | PILOT/LATER | – |
 | Observability: Prometheus, Grafana, Loki, Tempo, Sentry (self-hosted), Uptime Kuma | metrics, logs, traces, errors, uptime | PILOT | self-hosted to keep data in VN |
 | Backup target (second VN location) | encrypted DB + object backups | PILOT | RPO ≤24h / RTO ≤8h are proposals (SPEC §4.1) |
 | Container registry | store images | PILOT | GHCR (GitHub) or provider registry — VERIFY |
-| CI runners | GitHub Actions (hosted) | PILOT | CI uses synthetic data only (SPEC §8.3) |
+| CI runners | GitHub Actions (hosted, ubuntu-24.04) | NOW (`.github/workflows/ci.yml`) | synthetic data only (SPEC §8.3); no secrets used |
 | Domain + DNS | public URL, email sender domain | PILOT | domain name: VERIFY |
 | Mailpit | dev mail catcher | dev only | – |
 

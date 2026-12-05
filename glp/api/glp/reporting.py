@@ -309,10 +309,16 @@ Nguồn: đặc tả GLP v1.1 (G2). Các văn bản QĐ 46/2026, QĐ 21/2025, TT
 """
 
 
-def readiness_pack(db: Session, org: Organization, rep: Report, run: CalculationRun) -> bytes:
-    """Gói 8 phần (mục 3.8) dạng ZIP + manifest SHA-256 từng tệp. Không chứa kết luận tín dụng."""
+DRAFT_LABEL = ("BẢN NHÁP — dựng lại từ dữ liệu hiện tại mỗi lần tải, nội dung có thể đổi. Không dùng để nộp; "
+               "hãy chốt gói (Readiness Pack đã chốt) để có phiên bản bất biến.")
+ZIP_EPOCH = (1980, 1, 1, 0, 0, 0)  # thời điểm cố định trong ZIP để cùng tệp luôn ra cùng SHA-256
+
+
+def _pack_files(db: Session, org: Organization, rep: Report, run: CalculationRun) -> tuple[dict[str, bytes], list[str]]:
+    """Các tệp nội dung của gói (chưa có manifest) và danh sách vấn đề khi dựng (ví dụ PDF lỗi)."""
     from . import scenario as sc
 
+    issues: list[str] = []
     files: dict[str, bytes] = {}
     files["01-ho-so-doanh-nghiep.json"] = json.dumps({"legal_name": org.legal_name, "tax_id": org.tax_id, "transport_type": org.transport_type,
                                                        "status": org.status}, ensure_ascii=False, indent=2).encode()
@@ -325,8 +331,12 @@ def readiness_pack(db: Session, org: Organization, rep: Report, run: Calculation
     files["03-baseline-phat-thai.csv"] = report_csv(org, rep, run)
     try:
         files["03-bao-cao-phat-thai.pdf"] = report_pdf(org, rep, run)
-    except Exception:  # thiếu thư viện PDF trên máy chạy thử: vẫn có bản HTML
+    except Exception:  # thiếu thư viện PDF trên máy chạy thử: vẫn có bản HTML, nhưng gói không được dùng bên ngoài
         files["03-bao-cao-phat-thai.html"] = report_html(org, rep, run).encode()
+        issues.append("pdf_failed")
+    files["03-he-so-phat-thai.json"] = json.dumps({"method_version": run.method_version, "dqi_version": run.dqi_version,
+                                                   "factor_set_version": run.factor_set_version, "uses_test_factors": run.uses_test_factors,
+                                                   "factors": run.snapshot.get("factors", {})}, ensure_ascii=False, indent=2, sort_keys=True).encode()
     inp = org.scenario_input or {}
     files["04-ke-hoach-dau-tu.json"] = json.dumps({"ghi_chu": "Do doanh nghiệp nhập ở trang Kịch bản; báo giá xe, trạm sạc cần đính kèm riêng.",
                                                    "input": inp}, ensure_ascii=False, indent=2).encode()
@@ -339,18 +349,139 @@ def readiness_pack(db: Session, org: Organization, rep: Report, run: Calculation
     files["06-chung-tu-nguon.csv"] = ("template,filename,sha256,imported_at\n" + "".join(
         f"{j.template},{j.filename},{j.file_hash},{j.created_at.isoformat()}\n" for j in jobs)).encode("utf-8-sig")
     files["07-doi-chieu-du-an-xanh.md"] = GREEN_MAPPING.encode()
-    manifest = {"pack": "Green Fleet Financing Readiness Pack", "organization": org.legal_name, "period": run.period, "report_version": rep.version,
-                "report_status": rep.status, "run_id": run.id, "snapshot_sha256": run.snapshot_hash, "generated_at": now().isoformat() + "Z",
-                "notice": DISCLAIMER + (" " + TEST_LABEL if run.uses_test_factors else ""),
-                "files": [{"name": n, "sha256": sha256(b), "bytes": len(b)} for n, b in sorted(files.items())]}
-    files["08-manifest.json"] = json.dumps(manifest, ensure_ascii=False, indent=2).encode()
+    return files, issues
+
+
+def _manifest(org: Organization, rep: Report, run: CalculationRun, files: dict[str, bytes], extra: dict) -> dict:
+    return {"pack": "Green Fleet Financing Readiness Pack", "organization": org.legal_name, "period": run.period, "report_version": rep.version,
+            "report_status": rep.status, "run_id": run.id, "snapshot_sha256": run.snapshot_hash, "result_sha256": run.result_hash,
+            "generated_at": now().isoformat() + "Z", "notice": DISCLAIMER + (" " + TEST_LABEL if run.uses_test_factors else ""),
+            **extra, "files": [{"name": n, "sha256": sha256(b), "bytes": len(b)} for n, b in sorted(files.items())]}
+
+
+def _manifest_bytes(manifest: dict) -> bytes:
+    return json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True).encode()
+
+
+def _zip(files: dict[str, bytes]) -> bytes:
+    """ZIP tất định: tên sắp xếp, thời điểm cố định, quyền cố định → cùng nội dung luôn ra cùng SHA-256."""
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for n, b in sorted(files.items()):
-            z.writestr(n, b)
-    audit(db, org.id, "readiness_pack", f"report:{rep.id}", files=len(files))
-    db.commit()
+            info = zipfile.ZipInfo(n, date_time=ZIP_EPOCH)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            z.writestr(info, b)
     return out.getvalue()
+
+
+def readiness_pack(db: Session, org: Organization, rep: Report, run: CalculationRun) -> bytes:
+    """BẢN NHÁP của gói 8 phần (mục 3.8): dựng từ dữ liệu hiện tại mỗi lần tải nên có thể đổi. Bản để nộp là PackVersion đã chốt."""
+    files, issues = _pack_files(db, org, rep, run)
+    manifest = _manifest(org, rep, run, files, {"pack_status": "DRAFT_PREVIEW", "draft_notice": DRAFT_LABEL, "issues": issues})
+    files["08-manifest.json"] = _manifest_bytes(manifest)
+    audit(db, org.id, "readiness_pack_draft", f"report:{rep.id}", files=len(files))
+    db.commit()
+    return _zip(files)
+
+
+# ---------- Readiness Pack đã chốt (Round 2 FR4) ----------
+
+def _pack_dir():
+    from .config import settings
+
+    d = settings.data_dir / "packs"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _store(b: bytes) -> str:
+    """Lưu theo nội dung (content-addressed), ghi một lần; trả SHA-256."""
+    h = sha256(b)
+    p = _pack_dir() / h
+    if not p.exists():
+        tmp = p.with_suffix(".tmp")
+        tmp.write_bytes(b)
+        tmp.replace(p)
+    return h
+
+
+def _load(h: str) -> bytes:
+    """Đọc tệp đã lưu và kiểm lại SHA-256; sai lệch là lỗi toàn vẹn, không bao giờ trả nội dung sai."""
+    p = _pack_dir() / h
+    b = p.read_bytes() if p.exists() else None
+    if b is None or sha256(b) != h:
+        raise ApiError(500, "integrity_error", "Tệp của gói đã chốt bị thiếu hoặc không khớp SHA-256. Đã chặn tải; báo quản trị.", {"sha256": h})
+    return b
+
+
+def pack_blockers(rep: Report, run: CalculationRun, issues: list[str]) -> list[str]:
+    """Lý do gói chỉ được rà soát nội bộ, không được dùng bên ngoài (chia sẻ cho ngân hàng ở FR5 sẽ yêu cầu danh sách rỗng)."""
+    out = []
+    if rep.status != "PUBLISHED":
+        out.append("report_not_published")
+    if run.uses_test_factors:
+        out.append("test_factors")
+    return out + issues
+
+
+def freeze_pack(db: Session, org: Organization, rep: Report, run: CalculationRun):
+    """Chốt gói: dựng tệp một lần, lưu theo hash, kiểm lại hash từng tệp và manifest, rồi mới ghi PackVersion."""
+    from .models import PackVersion
+
+    if rep.status not in ("REVIEW", "PUBLISHED"):
+        raise ApiError(409, "report_not_reviewed", "Chỉ chốt gói từ báo cáo đã gửi duyệt (REVIEW) hoặc đã phát hành (PUBLISHED).")
+    files, issues = _pack_files(db, org, rep, run)
+    blockers = pack_blockers(rep, run, issues)
+    last = db.scalar(select(PackVersion).where(PackVersion.org_id == org.id, PackVersion.period == run.period)
+                     .order_by(PackVersion.version.desc()).limit(1))
+    version = (last.version + 1) if last else 1
+    manifest = _manifest(org, rep, run, files, {"pack_status": "FROZEN", "pack_version": version, "external_ok": not blockers,
+                                                "blockers": blockers, "frozen_by": ACTOR.get()})
+    mbytes = _manifest_bytes(manifest)
+    for b in files.values():
+        _store(b)
+    mhash = _store(mbytes)
+    for f in manifest["files"]:  # đọc lại từ kho và kiểm hash trước khi công nhận phiên bản
+        _load(f["sha256"])
+    _load(mhash)
+    zip_bytes = _zip({**files, "08-manifest.json": mbytes})
+    pv = PackVersion(org_id=org.id, report_id=rep.id, run_id=run.id, period=run.period, version=version, status="FROZEN",
+                     external_ok=not blockers, blockers=blockers, manifest=manifest, manifest_hash=mhash, zip_hash=sha256(zip_bytes),
+                     created_by=ACTOR.get())
+    if last and last.status == "FROZEN":
+        last.status = "SUPERSEDED"
+    db.add(pv)
+    db.flush()
+    audit(db, org.id, "pack_freeze", f"pack:{pv.id}", period=run.period, version=version, report_id=rep.id, manifest_sha256=mhash,
+          external_ok=not blockers, blockers=blockers)
+    db.commit()
+    return pv
+
+
+def pack_file(pv, name: str) -> bytes:
+    """Phục vụ theo id gói + tên có trong manifest, không bao giờ theo đường dẫn người dùng đưa vào."""
+    if name == "08-manifest.json":
+        return _load(pv.manifest_hash)
+    f = next((x for x in pv.manifest["files"] if x["name"] == name), None)
+    if not f:
+        raise ApiError(404, "not_in_manifest", "Tệp này không thuộc gói đã chốt.")
+    return _load(f["sha256"])
+
+
+def pack_zip(pv) -> bytes:
+    files = {f["name"]: _load(f["sha256"]) for f in pv.manifest["files"]}
+    files["08-manifest.json"] = _load(pv.manifest_hash)
+    data = _zip(files)
+    if sha256(data) != pv.zip_hash:
+        raise ApiError(500, "integrity_error", "ZIP dựng lại không khớp SHA-256 lúc chốt. Đã chặn tải.", {"expected": pv.zip_hash})
+    return data
+
+
+def pack_out(pv) -> dict:
+    return {"id": pv.id, "report_id": pv.report_id, "run_id": pv.run_id, "period": pv.period, "version": pv.version, "status": pv.status,
+            "external_ok": pv.external_ok, "blockers": pv.blockers, "manifest_sha256": pv.manifest_hash, "zip_sha256": pv.zip_hash,
+            "files": pv.manifest["files"], "created_by": pv.created_by, "created_at": pv.created_at.isoformat()}
 
 
 def latest_runs(db: Session, org: Organization) -> list[CalculationRun]:

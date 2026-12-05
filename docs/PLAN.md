@@ -4,6 +4,19 @@ Status lives ONLY in `docs/CHECKPOINT.md` (single source). This file = what/how/
 Columns: `id | task | deps | tools | done_when`. Owner roles: PO=Product Owner, MO=GHG Method Owner, DL=Data Lead, DPO, DEV, QA, LEG=legal, ACC=accountant.
 Rule per feature (SPEC §7): migration → model → service → API(OpenAPI) → generated client → UI → tests → staging demo. Each PR: tests, no coverage drop in emissions/quality, ADR if architecture changes.
 
+## Round 2 roadmap (team decision 2026-12, `docs/ROUND2.md`) — this ORDER wins over step numbering
+Work top-down; inside a phase pick the first task whose deps are DONE. Each phase ends only when its exit evidence exists (CHECKPOINT `round2`).
+| Phase | Order of tasks | Exit evidence |
+|---|---|---|
+| Q1 Data + Pack | T11.5 → T11.7 → T1.11 → T1.1 → T0.11 → T0.5/T0.6 (L2) → T4.12 | 6/6 fixtures, frozen pack hashes equal after edits, Linux PDF smoke in CI, GLEC label reconciled |
+| Q2-S1 Migrate | T1.3 → T1.12 → T2.5 → T1.4 | tests green on Postgres; packs in private object storage; RLS on |
+| Q2-S2 Identity + FR6 | T2.1 → T2.2 → T11.8 | OIDC+MFA login; FR6 worked case test |
+| Q2-S3 Share + isolation | T11.9 → T11.11 → T2.9 → T13.4 | FR5 acceptance green; 0 driver ids in exports; restore drill RPO/RTO |
+| Q2 product (parallel) | T0.10 (15 carriers, 3 banks, 5 pricing commitments) | interview notes + commitments |
+| Q2 fix sprint | reserved | – |
+| Q3 Pilot | T1.8 → T13.9 → T13.10 → pilot 4 weeks | k6 report, usability + impact results |
+| Q4 Commercial | T9.9 → T9.* (L4) → T10.* (L3) | merchant/reconciliation/support sign-off |
+
 ## Milestones & gates
 | Milestone | After step | Gates | Data |
 |---|---|---|---|
@@ -25,6 +38,8 @@ Critical path to M2: T1.1 → T1.3 → T1.4 → T2.1–T2.5 → T4.2/T4.3 → T7
 | T0.6 | Approve dqi_v1, bands_v1, timeliness N, GPS gap % (D-12) | T0.2 | – | values signed; update constants/tables |
 | T0.7 | Data map + vendor/sub-processor list; choose VN cloud provider | T0.2 | – | list + provider chosen (VERIFY candidates in INFRA) |
 | T0.8 | Legal memo L0 | – | LEG | gate L0 passed |
+| T0.10 | Customer interviews: 15 carriers + 3 banks; seek 5 pricing commitments (VND 4m/month, 10m/Pack) | – | `docs/phong-van-khach-hang.md` | notes filed; commitments counted |
+| T0.11 | Reconcile GLEC v3.1 (Round 1) vs v3.3 (UI label) against ISO 14083:2023; fix labels | T0.3 | – | one version label everywhere, MO-signed |
 | T0.9 | Send questionnaire to GPS vendors (BA GPS, Viettel V-Tracking) | – | – | sent, tracked |
 
 ## Step 1 — Foundations · owner DEV
@@ -39,6 +54,9 @@ Critical path to M2: T1.1 → T1.3 → T1.4 → T2.1–T2.5 → T4.2/T4.3 → T7
 | T1.7 | Structured JSON logs + correlation id + OTel traces/metrics | T1.4 | OpenTelemetry, Prometheus, Grafana, Loki | dashboard shows p95 + errors per route |
 | T1.8 | Staging on VN cloud, auto-deploy on merge to main | T1.1,T0.7 | registry (GHCR VERIFY), Docker/Compose on VM | health + one page via full chain on staging |
 | T1.9 | `fixtures/` with golden examples + sample CSVs; Makefile targets dev/test/lint | – | make | used by tests |
+| T1.11 | Linux PDF smoke test (WeasyPrint on pinned Linux) in pytest + CI | – | pytest, GitHub Actions | `test_linux_pdf_smoke` green in CI |
+| T1.12 | Private object storage for immutable exports (packs, raw files); serve by manifest id only | T1.4 | S3-compatible on VN cloud (VERIFY provider), MinIO dev | `reporting._store/_load` backed by bucket; hash re-verified on read |
+| T1.13 | Bounded workers + PostgreSQL job queue for PDF/import — ONLY if T13.9 shows p95 miss | T1.3, T13.9 | Postgres `SKIP LOCKED` queue | PDF p95 ≤15 s, import ≤2 min |
 | T1.10 | Commit in-progress rebrand (GLP→LogisTrust) + UI rework; decide product name in docs | – | git | working tree clean |
 
 ## Step 2 — Identity, org, RBAC, audit · DEV
@@ -51,12 +69,14 @@ Critical path to M2: T1.1 → T1.3 → T1.4 → T2.1–T2.5 → T4.2/T4.3 → T7
 | T2.5 | Postgres RLS by org_id | T1.3 | PostgreSQL RLS | GLP-014 green with RLS on |
 | T2.6 | Audit: add role, correlation_id; fix H2 (per-tenant chain or checkpoints) | T1.3 | – | chain verify O(new rows) |
 | T2.7 | Terms/DPA acceptance versioned | T2.4 | – | stored with version |
+| T2.9 | Isolation suite: 2 carriers × 2 reviewers; wrong tenant, out-of-scope file, expiry, revoke from an existing session | T11.9 | pytest | all deny + logged |
 | T2.8 | Guest/tester login behind flag; off in prod (`TESTER_LOGIN=0`) | T2.1 | – | prod config test |
 
 ## Step 3 — Fleet, depot, devices · DEV
 | id | task | deps | tools | done_when |
 |---|---|---|---|---|
 | T3.1 | Vehicles temporal (valid_from/to), plate unique among active registrations | T1.3 | – | GLP-001 green (exists in M1) |
+| T3.5 | Evidence for "verified consumption rate" (Tier B): attachment, source, approver (interview G8) | T1.12 | – | rate change requires evidence |
 | T3.2 | Depots/facilities table + screen 6 | T1.3 | – | CRUD + audit |
 | T3.3 | gps_devices + vehicle_device_map effective_from/to, overlap rejected | T1.3 | – | overlap test |
 | T3.4 | Org profile screen 4 (transport type, routes, depots, period) | T2.4 | – | fields with source + checked_at |
@@ -73,6 +93,8 @@ Critical path to M2: T1.1 → T1.3 → T1.4 → T2.1–T2.5 → T4.2/T4.3 → T7
 | T4.7 | Units via pint, keep original value/unit | – | pint | GLP-007 green |
 | T4.8 | Lat/lon range check + row errors | – | – | GLP-002 green |
 | T4.9 | evidence_documents lifecycle (SPEC §3.6) | T4.1 | – | states tested |
+
+Added (interview + Round 2): **T4.10** encoding detection / XLSX guidance (G4) · **T4.11** data-readiness self-check for carriers (G5, FR7) · **T4.12** FR1 validation: unique source IDs, recognised units, nonnegative activity; record source/age/estimate per accepted row (deps T4.6) · **T4.13** import ID (client-supplied idempotency key) for safe retries.
 
 ## Step 5 — Normalize & reconcile · DEV + DL
 | id | task | deps | tools | done_when |
@@ -115,6 +137,8 @@ Critical path to M2: T1.1 → T1.3 → T1.4 → T2.1–T2.5 → T4.2/T4.3 → T7
 | T8.5 | PDF snapshot test | – | pytest | green |
 | T8.6 | M1 on staging with sample data + TEST factors | T1.8 | – | demo recorded → milestone M1 |
 
+Added (interview): **T8.7** per-customer report extract (shipper sees only own shipments, G2, P1) · **T8.8** English report PDF/CSV (G3).
+
 ## Step 9 — Billing & e-invoice · DEV + ACC
 | id | task | deps | tools | done_when |
 |---|---|---|---|---|
@@ -128,6 +152,8 @@ Critical path to M2: T1.1 → T1.3 → T1.4 → T2.1–T2.5 → T4.2/T4.3 → T7
 | T9.8 | Screen 19 billing | T9.1 | – | – |
 Reuse candidate: `esg-legacy/api/app/payments.py` webhook flow (D-11).
 
+Added (Round 2): **T9.9** billing mock — duplicate valid callbacks → exactly one PAID transition; invalid signature → reject + audit (no real PSP until L4).
+
 ## Step 10 — GPS connectors (parallel, blocked by L3) · DEV
 | id | task | deps | tools | done_when |
 |---|---|---|---|---|
@@ -136,13 +162,24 @@ Reuse candidate: `esg-legacy/api/app/payments.py` webhook flow (D-11).
 | T10.3 | Secrets in Vault; cursor advances only after durable write; backoff; DLQ; silence alert | T10.2 | Vault/OpenBao, Celery | – |
 | T10.4 | Screen 7 integrations | T10.2 | – | secrets hidden, revoke works |
 
+Added (interview): **T10.5** mapping templates for common GPS/TMS export files (G4).
+
 ## Step 11 — Readiness Pack, scenarios, sharing · DEV + LEG
 | id | task | deps | tools | done_when |
 |---|---|---|---|---|
+| T11.5 | Draft pack clearly labelled; block external use of DRAFT/TEST packs (interview G1) | – | – | draft filename + manifest `DRAFT_PREVIEW`; frozen pack `external_ok=false` with blockers |
+| T11.7 | FR4 frozen `PackVersion`: files+manifest stored by SHA-256 outside DB, deterministic ZIP, hash verified before serve, serve by manifest name only, versions v1..n, older → SUPERSEDED, audit freeze/download | – | – | R2-FR4 test: zip + manifest byte-identical after org/vehicle edits |
+| T11.8 | FR6 energy-only payback + electricity sensitivity, exclusions disclosed, versioned method | – | Decimal | worked case 2.45/3.75; savings ≤0 → null |
+| T11.9 | FR5 ShareGrant + AccessEvent: owner picks reviewer, files of ONE PackVersion with `external_ok`, purpose, expiry; approval audited; revoke; GET checks role+tenant+active grant | T2.1, T11.7, D-08 | – | R2-FR5 owner + reviewer criteria green |
+| T11.10 | FR7 evidence checklist per pack + grant-expiry reminders | T11.9 | – | checklist in pack; reminder job |
+| T11.11 | Export allowlist + scan: 0 raw driver identifiers / precise GPS in any pack file | T11.7 | pytest | seeded driver fields absent from all pack files |
+| T11.6 | Evidence bundle with original source files under access control (interview G9) | T11.9, T1.12 | – | files linked to manifest |
 | T11.1 | Investment plan section (vehicles, chargers, quotes upload) | T4.9 | – | 8 sections complete |
 | T11.2 | Share grants (D-08): identified recipient, OTP/MFA, TTL, watermark, access log, revoke | D-08,T2.* | – | GLP-020 green, no anonymous path |
 | T11.3 | Legal review of pack wording | – | LEG | approved |
 | T11.4 | Scenario uses approved factors only (D-10) | T7.6 | – | GLP-022 green (exists M1) |
+
+Note T11.2 is superseded by T11.9 (same goal, Round 2 wording).
 
 ## Step 12 — AI assistant · DEV + LEG
 | id | task | deps | tools | done_when |
@@ -163,6 +200,9 @@ Reuse candidate: `esg-legacy/api/app/payments.py` webhook flow (D-11).
 | T13.5 | Runbooks, incident + customer notification process, status page | – | Uptime Kuma | – |
 | T13.6 | GLP-025 data deletion workflow | T2.* | – | ticket → legal review → delete/anonymise |
 | T13.7 | All GLP-001..027 green on staging | all | CI | milestone M4 |
+| T13.8 | Third-party verifier support (role + evidence export) (interview G13) | T11.9 | – | verifier can trace a figure |
+| T13.9 | Round 2 perf: p95 reads ≤3 s @5 users; import ≤2 min (150 vehicles, 10,000 rows); PDF p95 ≤15 s; 3 trials, ≥30 timings each | T1.8 | k6, docker stats, JSON logs | report filed |
+| T13.10 | Usability (≥4/5 unaided, ease ≥4/5) + impact study (≥10 matched tasks, −50% prep, −25% follow-ups) | pilot | – | results with sample limits flagged |
 
 ## Cross-cutting fixes (from code review) — schedule early
 **TX.1** cache period analysis per (org, period, data_version) (H1) · **TX.2** move tester rate limiter to DB/Redis (H3) · **TX.3** pin CI Python to Dockerfile version 3.12 and test 3.14 (H8) · **TX.4** decide fate of `esg-legacy/` (keep as reference vs delete; missing `llm_anthropic.py`).

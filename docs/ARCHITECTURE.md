@@ -85,10 +85,13 @@ M1 declared in `core.TRANSITIONS`:
 - import_job: QUEUED→SCANNING→VALIDATING→PROCESSING→COMPLETED|COMPLETED_WITH_WARNINGS|FAILED; COMPLETED*→REVERTED (M1 addition, not in SPEC)
 - calculation_run: CREATED→QUEUED→RUNNING→COMPLETED|FAILED; COMPLETED→REVIEWED
 - report: DRAFT→REVIEW→PUBLISHED→SUPERSEDED|CORRECTED|WITHDRAWN
+- pack_version (Round 2 FR4, not in TRANSITIONS — write-once row): FROZEN → SUPERSEDED when a newer pack of the same (org, period) is frozen. Freeze allowed only from report REVIEW|PUBLISHED.
 TGT adds (SPEC §3.6): Organization, Vehicle, GPS Connection, Evidence, Trip/Waybill, Payment Order, Share Grant. Rule: test every invalid pair.
 
 ## 8. Data model
-M1 tables (`models.py`): organizations, guest_sessions, audit_events, vehicles, import_jobs, trip_legs, shipments, energy_transactions, quality_exceptions, emission_factors, calculation_runs, reports, gps_points, subcontracted_transport.
+M1 tables (`models.py`): organizations, guest_sessions, audit_events, vehicles, import_jobs, trip_legs, shipments, energy_transactions, quality_exceptions, emission_factors, calculation_runs, reports, gps_points, subcontracted_transport, pack_versions (2026-12-05).
+`pack_versions`: org_id, report_id, run_id, period, version (unique per org+period), status, external_ok, blockers[], manifest JSON, manifest_hash, zip_hash, created_by. File bytes are NOT in the DB: `DATA_DIR/packs/<sha256>` (content-addressed, write-once; TGT private object storage T1.12). ZIP is deterministic (sorted names, fixed 1980-01-01 timestamp, mode 0644) so it is rebuilt from stored files and checked against zip_hash.
+Pack blockers (→ `external_ok=false`): `report_not_published`, `test_factors`, `pdf_failed`. FR5 sharing will require `external_ok`.
 Notable M1 specifics: decimals stored as strings; `calculation_runs.snapshot/results` JSON in-row; `trip_ref` string links legs/shipments (no trips table); audit chain is GLOBAL (one chain across tenants).
 
 TGT tables to add (SPEC §6.2) → task: org_members(T2.3) · depots(T3.2) · gps_connections, gps_devices, vehicle_device_map(T3.3/T10) · gps_events partitioned (T5.1) · trips, waybill_legs(T5.4/T5.5) · evidence_documents(T4.9) · mapping_profiles(T4.5) · plausibility_bands(T5.7) · factor_sets, method_versions, dqi_methods(T7.1/T6.3) · emission_results(T7.3) · readiness_packs(T11) · share_grants, share_access_logs(T11.2) · payment_orders, payment_events, plans/subscriptions(T9).
@@ -105,8 +108,9 @@ GET samples.zip(public) · POST samples/load
 GET periods · GET periods/{p}/operations · GET periods/{p}/quality · POST quality/exceptions/{id}/resolve
 POST/GET calculation-runs · GET calculation-runs/{id} · POST calculation-runs/{id}/review
 POST/GET reports · POST reports/{id}/submit · POST reports/{id}/publish[OWNER]
-GET reports/{id}/export?format=pdf|csv|html · GET reports/{id}/readiness-pack.zip · GET dashboard
-GET scenario/defaults · POST scenario
+GET reports/{id}/export?format=pdf|csv|html · GET reports/{id}/readiness-pack.zip (DRAFT, rebuilt each time) · GET dashboard
+POST reports/{id}/packs[OWNER] (freeze) · GET packs · GET packs/{id} · GET packs/{id}/files/{name} (manifest names only; audit pack_file_access) · GET packs/{id}/pack.zip (audit pack_download; X-Content-SHA256)
+GET scenario/defaults · POST scenario (+ optional FR6 economics: diesel_price_vnd_per_l, electricity_price_vnd_per_kwh, electricity_price_high_vnd_per_kwh, incremental_capex_per_vehicle_vnd)
 GET factors(public) · POST factors[ADMIN] · POST factors/{id}/approve[ADMIN] · POST factors/{id}/retire[ADMIN]
 GET golden(public) · GET legal(public) · POST assistant/ask(public) · GET audit
 ```
@@ -115,12 +119,12 @@ TGT conventions to add (SPEC §6.3): OpenAPI-generated TS client; cursor paginat
 ## 10. Cross-cutting
 | Concern | M1 | TGT |
 |---|---|---|
-| AuthN | anonymous cookie + tester login | Keycloak OIDC, MFA for Owner/Admin/Support/sharers |
-| AuthZ | 4 roles, `require()` + viewer write block | 9 roles permission matrix + RLS |
+| AuthN | anonymous cookie + tester login | Keycloak OIDC + MFA (Round 2 proposed D-11); fallback partner OIDC if co-hosting exceeds VND 3m/month ceiling |
+| AuthZ | 4 roles, `require()` + viewer write block | 9 roles permission matrix + PostgreSQL row policies (2nd tenant boundary) + ShareGrant for bank reviewers (FR5) |
 | Audit | global SHA-256 chain, verify scans all rows | keep append-only; add role, correlation_id; consider per-tenant chain/checkpoints (perf) |
 | Files | bytes in request, SHA-256 dedupe, macro/EICAR checks | pre-signed upload → quarantine bucket → worker scan → object lock |
-| Jobs | synchronous | Celery + Redis, beat for reconciliation |
-| PDF | WeasyPrint | Jinja2 HTML → Playwright Chromium or WeasyPrint (SPEC allows both; keep WeasyPrint unless decided) |
+| Jobs | synchronous | Round 2: stay synchronous; add bounded workers + PostgreSQL job queue only if T13.9 misses p95 (supersedes SPEC Celery+Redis default — ADR-004) |
+| PDF | WeasyPrint | Round 2 decided: WeasyPrint, one HTML template, pinned Linux renderer (CI smoke test). PDF failure → HTML fallback + pack blocked externally |
 | i18n | custom context (`lib/i18n.tsx`), vi default, en | SPEC names next-intl; migration optional (decision needed) |
 | Observability | `X-Request-ID`, `/health`, Docker/k8s probes | OTel, Prometheus, Grafana, Loki, Tempo, Sentry self-host, Uptime Kuma |
 | Secrets | env vars | Vault/OpenBao or VN cloud KMS |
@@ -132,4 +136,5 @@ SQLite default · sync processing · single `main.py` routes · custom i18n (not
 H1 `GET /periods` runs full `quality.analyze` per period per call · H2 audit chain global: each write reads last hash across tenants; `/audit` verifies whole table · H3 tester rate limiter in process memory (breaks with >1 replica / restart) · H4 ClamAV fail-open when scanner missing · H5 imports sync with 5 MB cap (GPS volumes will exceed) · H6 publish "DQI<60 needs reason" checks `report.note` from creation, publish endpoint takes no reason · H7 `/assistant/ask` public with no rate limit · H8 Dockerfile Python 3.12 vs local venv 3.14 (VERIFY compatibility in CI).
 
 ## 13. ADR index (create under `docs/adr/`)
+Round 2 (`docs/ROUND2.md` §4) already fixes: ADR-001 monolith ✔, ADR-003 Keycloak (proposed), ADR-004 Postgres queue-if-needed, ADR-005 WeasyPrint Linux. Write them down.
 Planned: ADR-001 modular monolith (SPEC §5) · ADR-002 repo layout migration (keep `glp/api` vs `apps/*`) · ADR-003 identity: Keycloak vs reuse legacy authlib (D-11) · ADR-004 job queue Celery+Redis timing · ADR-005 PDF engine · ADR-006 i18n lib · ADR-007 audit chain scope. None written yet.

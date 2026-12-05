@@ -4,14 +4,15 @@ Compact by design. Legend: `M1`=current code state · `SPEC`=spec v1.1 · `VERIF
 
 ## 0. Read order (stop when you have enough)
 1. `docs/CHECKPOINT.md` — where we are, what to do next. ALWAYS read first.
-2. `docs/PLAN.md` — task list (IDs `T<step>.<n>`), deps, done-criteria.
+2. `docs/PLAN.md` — task list (IDs `T<step>.<n>`), deps, done-criteria. Section "Round 2 roadmap" = the ORDER to work in.
+2b. `docs/ROUND2.md` — team's Round 2 decisions: FR1–FR8 priorities, acceptance criteria, targets, infra choices, phases Q1–Q4.
 3. `docs/ARCHITECTURE.md` — as-is vs target, modules, data model, API, invariants.
 4. `docs/STACK.md` — tools/tech used + planned. `docs/INFRA.md` — APIs, hosts, env vars, secrets.
 5. SPEC: `Green Logistics Platform — Đặc tả hoàn chỉnh & Pipeline xây dựng (v1.1).md` (Vietnamese, ~72 KB). Read only the § you need.
 6. `README.md` — run/demo instructions (Vietnamese).
 
 ## 1. Source-of-truth order (on conflict, higher wins)
-SPEC §3 rules & §9 gates > hard invariants below > `docs/ARCHITECTURE.md` > code comments > README.
+SPEC §3 rules & §9 gates > hard invariants below > `docs/ROUND2.md` (scope, priority, phase order, targets, infra) > `docs/ARCHITECTURE.md` > code comments > README.
 If SPEC is silent/ambiguous → do NOT invent: add item to CHECKPOINT `open_questions` with tag VERIFY.
 
 ## 2. Product in one paragraph
@@ -28,7 +29,7 @@ glp/api/glp/        FastAPI app (python pkg "glp")   ← main product
   reporting.py      runs, snapshot/hash, reports, PDF/CSV/HTML, readiness pack
   knowledge.py      BM25 assistant + legal library   samples.py demo data   seed.py factors
   models.py db.py config.py
-glp/api/tests/      pytest (30 tests, all pass @ 2026-12-03)
+glp/api/tests/      pytest (37 tests, all pass @ 2026-12-05); test_round2.py = Round 2 acceptance
 glp/web/src/        Next.js 16 static-export UI (12 pages, vi/en)
 esg-legacy/         OLD ESG app, reference only (SPEC §5.3 reuse candidates). Do not modify.
 k8s/ scripts/ Dockerfile docker-compose.yml   deploy/run
@@ -44,7 +45,7 @@ bash scripts/run-local.sh                            # static UI + API on :8080,
 docker compose up -d --build                         # :8080
 cd glp/web && STATIC_EXPORT=1 npx next build         # also runs tsc
 ```
-No lint/CI config exists yet (see PLAN T1.1–T1.2).
+CI: `.github/workflows/ci.yml` (pytest on py3.12 + WeasyPrint libs; next build). No lint config yet (PLAN T1.1–T1.2).
 
 ## 5. HARD INVARIANTS (never break; each has a test or SPEC ref)
 - I1 Engine/DQI/scenario are pure: no DB/IO; `float` refused; `Decimal` + ROUND_HALF_EVEN; write 1000 not 1,000 in code (SPEC G11).
@@ -62,6 +63,8 @@ No lint/CI config exists yet (see PLAN T1.1–T1.2).
 - I13 Assistant never indexes tenant data / GPS / driver data (GLP-015); always shows AI notice + sources.
 - I14 GPS: never used as calc km; coordinates not shown in UI; >150 km/h jumps dropped; declared vs GPS km gap >15% → exception.
 - I15 Data residency (SPEC §4.3): real customer data only on VN-hosted infra. Demo hosts abroad = sample data only.
+- I17 A frozen PackVersion is immutable: files stored by SHA-256, served only by manifest name, hash re-verified before serving; mismatch → `integrity_error`, never serve bytes. Draft pack (`/reports/{id}/readiness-pack.zip`) is always labelled draft. (R2-FR4 tests)
+- I18 Never prefill fuel/electricity prices or CAPEX: FR6 economics only from user input; payback for savings ≤0 is null. (R2-FR6 tests)
 - I16 Secrets never in repo/logs/frontend. `admin.txt`, `*admin-code*`, `.env` are ignored — keep it so.
 
 ## 6. Conventions

@@ -27,8 +27,8 @@ from .core import (ROLES, ApiError, actor_of, audit, current_org, current_sessio
                    verify_audit_chain)
 from .db import Base, SessionLocal, engine, get_db, migrate
 from .dqi import DQI_METHODS, LABELS
-from .models import (AuditEvent, CalculationRun, EmissionFactor, EnergyTx, GpsPoint, GuestSession, ImportJob, Organization, QualityException,
-                     Report, Shipment, Subcontract, TripLeg, Vehicle)
+from .models import (AuditEvent, CalculationRun, EmissionFactor, EnergyTx, GpsPoint, GuestSession, ImportJob, Organization, PackVersion,
+                     QualityException, Report, Shipment, Subcontract, TripLeg, Vehicle)
 from .seed import seed
 
 V1 = "/api/v1"
@@ -509,10 +509,53 @@ def export_report(rid: int, format: str = "pdf", org: Organization = Depends(cur
 
 @app.get(V1 + "/reports/{rid}/readiness-pack.zip")
 def readiness(rid: int, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    """BẢN NHÁP: dựng lại từ dữ liệu hiện tại mỗi lần tải. Bản để nộp là gói đã chốt (/packs)."""
     rep = owned(db, Report, rid, org)
     data = reporting.readiness_pack(db, org, rep, db.get(CalculationRun, rep.run_id))
-    return Response(data, media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="logistrust-readiness-pack-{rep.period}-v{rep.version}.zip"',
+    return Response(data, media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="logistrust-readiness-pack-{rep.period}-bao-cao-v{rep.version}-BAN-NHAP.zip"',
                                                                  "X-Content-SHA256": reporting.sha256(data)})
+
+
+# ---------- Readiness Pack đã chốt (Round 2 FR4) ----------
+
+@app.post(V1 + "/reports/{rid}/packs", dependencies=[Depends(require("OWNER"))])
+def freeze_pack(rid: int, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    """Owner chốt gói: tệp và manifest bất biến; sửa hồ sơ hay đội xe sau đó không làm đổi phiên bản này."""
+    rep = owned(db, Report, rid, org)
+    return reporting.pack_out(reporting.freeze_pack(db, org, rep, db.get(CalculationRun, rep.run_id)))
+
+
+@get("/packs")
+def list_packs(org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    q = select(PackVersion).where(PackVersion.org_id == org.id).order_by(PackVersion.period.desc(), PackVersion.version.desc())
+    return [reporting.pack_out(p) for p in db.scalars(q)]
+
+
+@get("/packs/{pid}")
+def get_pack(pid: int, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    return reporting.pack_out(owned(db, PackVersion, pid, org))
+
+
+@app.get(V1 + "/packs/{pid}/files/{name}")
+def pack_file(pid: int, name: str, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    pv = owned(db, PackVersion, pid, org)
+    data = reporting.pack_file(pv, name)
+    audit(db, org.id, "pack_file_access", f"pack:{pv.id}", file=name)
+    db.commit()
+    media = {"pdf": "application/pdf", "csv": "text/csv", "json": "application/json", "md": "text/markdown", "html": "text/html"}
+    return Response(data, media_type=media.get(name.rsplit(".", 1)[-1], "application/octet-stream"),
+                    headers={"Content-Disposition": f'attachment; filename="{name}"', "X-Content-SHA256": reporting.sha256(data)})
+
+
+@app.get(V1 + "/packs/{pid}/pack.zip")
+def pack_zip(pid: int, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    pv = owned(db, PackVersion, pid, org)
+    data = reporting.pack_zip(pv)
+    audit(db, org.id, "pack_download", f"pack:{pv.id}", zip_sha256=pv.zip_hash)
+    db.commit()
+    tag = "" if pv.external_ok else "-NOI-BO"
+    return Response(data, media_type="application/zip", headers={
+        "Content-Disposition": f'attachment; filename="logistrust-readiness-pack-{pv.period}-goi-v{pv.version}{tag}.zip"', "X-Content-SHA256": pv.zip_hash})
 
 
 @get("/dashboard")
@@ -540,7 +583,8 @@ def scenario_defaults(org: Organization = Depends(current_org), db: Session = De
     """Gợi ý input lấy từ dữ liệu đã tính (để người dùng sửa); hệ số lấy từ registry đang dùng."""
     runs = reporting.latest_runs(db, org)
     out = {"vehicles": "", "km_per_year": "", "diesel_l_per_100km": "", "ev_kwh_per_100km": "", "diesel_ef": "", "grid_ef": "",
-           "capex_per_vehicle_vnd": "", "uncertainty_pct": "10", "basis": []}
+           "capex_per_vehicle_vnd": "", "uncertainty_pct": "10", "diesel_price_vnd_per_l": "", "electricity_price_vnd_per_kwh": "",
+           "electricity_price_high_vnd_per_kwh": "", "incremental_capex_per_vehicle_vnd": "", "basis": []}
     if org.scenario_input:
         return {**out, **org.scenario_input, "basis": ["Input đã lưu lần trước"]}
     if runs:
@@ -573,6 +617,10 @@ class ScenarioIn(BaseModel):
     grid_ef: str = ""
     capex_per_vehicle_vnd: str = ""
     uncertainty_pct: str = "10"
+    diesel_price_vnd_per_l: str = ""             # FR6, tuỳ chọn: người dùng nhập, không tự điền
+    electricity_price_vnd_per_kwh: str = ""
+    electricity_price_high_vnd_per_kwh: str = ""  # độ nhạy giá điện
+    incremental_capex_per_vehicle_vnd: str = ""
 
 
 @post("/scenario")

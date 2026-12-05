@@ -5,12 +5,22 @@ Status codes: `DONE` · `PART` (partly in M1, gap noted) · `DOING(owner,date)` 
 
 ```yaml
 snapshot:
-  date: 2026-12-04
-  git: {remote: "github.com/khoapham2550104-netizen/LogisTrust", branch: main, last_commit: "bd163d1 Init (2026-11-14)", uncommitted: "rebrand GLP→LogisTrust + UI rework, 28 files; .gitignore admin.txt"}
-  milestone: "M1 functionally complete LOCALLY; M1 not formally met (no staging, gate L0 unknown)"
-  tests: "glp/api: 30/30 pass (pytest, 2026-12-03). web: 0 tests. CI: none"
+  date: 2026-12-05
+  git: {remote: "github.com/khoapham2550104-netizen/LogisTrust", branch: main, last_commit: "581fc2f push specification", uncommitted: "Round 2 Q1 build: PackVersion freeze, FR6 payback, CI, docs (see handoff_log 2026-12-05)"}
+  milestone: "M1 functionally complete LOCALLY; Round 2 phase Q1 in progress (code exit items done; data/factor items open)"
+  tests: "glp/api: 37/37 pass (pytest, 2026-12-05, local py3.14). web: 0 tests; next build+tsc OK. CI: .github/workflows/ci.yml (py3.12 + node22) — not yet run on GitHub"
   run_modes_working: [run-local.sh, docker compose, k8s/minikube, cloudflared quick tunnel]
   demo_result_sample: "3941.7 kgCO2e, 34696 tkm, 113.6 gCO2e/tkm, DQI 89.3 (README; TEST factors)"
+
+round2:   # docs/ROUND2.md — phase order from PLAN "Round 2 roadmap"
+  current_phase: Q1
+  Q1_exit:
+    fixtures_6_of_6: DONE        # tests/test_engine.py
+    pack_frozen_hash_equal_after_edits: DONE   # tests/test_round2.py::test_fr4_*
+    linux_pdf_smoke: DONE        # test_linux_pdf_smoke; CI on ubuntu-24.04 pending first run
+    factors_verified: BLK(L2)    # T0.5/T0.6
+    glec_label_reconciled: TODO  # T0.11 VERIFY v3.1 vs v3.3
+  FR: {FR1: PART, FR2: DONE, FR3: PART, FR4: DONE, FR5: TODO, FR6: DONE, FR7: TODO, FR8: BLK, billing_mock: TODO}
 
 steps:   # summary per SPEC step
   S0_governance: UNK
@@ -38,7 +48,9 @@ tasks:
   T0.7: UNK
   T0.8: UNK
   T0.9: UNK
-  T1.1: TODO
+  T0.10: TODO  # 15 carriers + 3 banks; 5 pricing commitments (Q2)
+  T0.11: TODO  # VERIFY GLEC v3.1 vs v3.3
+  T1.1: PART  # minimal CI (pytest + next build/tsc). Missing: ruff, mypy, gitleaks, Trivy, Semgrep
   T1.2: TODO
   T1.3: PART  # Postgres works via DATABASE_URL (psycopg3); no Alembic; ad-hoc SQLite add-column migrate
   T1.4: TODO
@@ -47,7 +59,10 @@ tasks:
   T1.7: PART  # X-Request-ID middleware only
   T1.8: TODO
   T1.9: PART  # golden cases in main.py /golden + tests; sample data in samples.py; no fixtures/ dir, no Makefile
-  T1.10: DOING(unassigned,2026-12-03)  # changes present but uncommitted
+  T1.10: DONE  # committed in 581fc2f
+  T1.11: DONE  # test_linux_pdf_smoke + CI apt libs
+  T1.12: PART  # content-addressed local dir DATA_DIR/packs/<sha256>, hash re-verified on read; no object storage yet
+  T1.13: TODO  # conditional on T13.9
   T2.1: TODO
   T2.2: TODO
   T2.3: PART  # OWNER/ANALYST/VIEWER/ADMIN enforced server-side
@@ -56,10 +71,12 @@ tasks:
   T2.6: PART  # global hash chain exists; no role/correlation_id fields
   T2.7: TODO
   T2.8: PART  # TESTER_LOGIN flag exists
+  T2.9: TODO
   T3.1: PART  # unique plate + change history; no temporal validity
   T3.2: TODO  # depot only as string depot_ref
   T3.3: PART  # device→vehicle assignment at GPS import, remap blocked; no effective dates
   T3.4: PART  # settings: legal_name, tax_id, transport_type
+  T3.5: TODO
   T4.1: TODO
   T4.2: TODO
   T4.3: PART  # type/size/macro/EICAR/UTF-8 checks; ClamAV optional, fail-open
@@ -69,6 +86,10 @@ tasks:
   T4.7: PART  # explicit unit map kg/t/L, original kept; no pint
   T4.8: PART  # range check implemented; GLP-002 not tagged in tests
   T4.9: TODO
+  T4.10: TODO
+  T4.11: TODO
+  T4.12: PART  # required headers ✅ (missing → FAILED, 0 rows, test_fr1_*); duplicates skipped ✅; unit map ✅; nonnegative 🟡; per-row source/age VERIFY
+  T4.13: PART  # same file hash reuses job; no client import-ID
   T5.1: PART  # gps_points: dup/null-island/>150km/h; no partition, no quality enum
   T5.2: TODO
   T5.3: PART  # haversine float in quality.gps_km
@@ -94,6 +115,8 @@ tasks:
   T8.4: TODO
   T8.5: TODO
   T8.6: TODO
+  T8.7: TODO  # P1 per-customer extract
+  T8.8: TODO
   T9.1: BLK(D-06)
   T9.2: TODO
   T9.3: BLK(L4)
@@ -102,14 +125,23 @@ tasks:
   T9.6: BLK(L4)
   T9.7: TODO
   T9.8: TODO
+  T9.9: TODO
   T10.1: PART
   T10.2: BLK(L3)
   T10.3: BLK(L3)
   T10.4: BLK(L3)
+  T10.5: TODO
   T11.1: PART  # 8-part ZIP + manifest exists; no quotes upload
-  T11.2: BLK(D-08)
+  T11.2: SUPERSEDED  # → T11.9
   T11.3: TODO
   T11.4: PART  # GLP-022 green; D-10 unsigned
+  T11.5: DONE  # draft filename -BAN-NHAP, manifest DRAFT_PREVIEW + draft_notice; frozen pack external_ok/blockers
+  T11.6: TODO
+  T11.7: DONE  # PackVersion model, POST /reports/{id}/packs (OWNER), GET /packs, /packs/{id}, /packs/{id}/files/{name}, /packs/{id}/pack.zip; UI on /readiness
+  T11.8: DONE  # scenario.economics, method energy-only-payback-v1; UI fields; prices never prefilled
+  T11.9: TODO  # FR5 — deps T2.1, D-08
+  T11.10: TODO
+  T11.11: TODO
   T12.1: PART
   T12.2: TODO
   T12.3: BLK(L7)
@@ -122,15 +154,20 @@ tasks:
   T13.5: TODO
   T13.6: TODO
   T13.7: TODO
+  T13.8: TODO
+  T13.9: TODO
+  T13.10: TODO
   TX.1: TODO
   TX.2: TODO
-  TX.3: TODO
+  TX.3: PART  # CI pins 3.12 (Dockerfile); local 3.14 also green; no matrix yet
   TX.4: TODO
 
 acceptance_cases:   # SPEC §8.2; GREEN = tagged test passing
   GREEN: [GLP-001, GLP-005, GLP-007, GLP-008, GLP-009, GLP-010, GLP-011, GLP-012, GLP-014, GLP-021, GLP-022, GLP-024, GLP-027]
   CLAIMED_UNTAGGED: [GLP-006, GLP-023]   # README says covered; add case id to tests (VERIFY)
   PARTIAL_NO_TEST: [GLP-002, GLP-003, GLP-015]
+  ROUND2_GREEN: [R2-FR1-missing-headers, R2-FR4-freeze, R2-FR4-tamper, R2-FR4-roles-tenant, R2-FR6-worked-case, R2-FR6-nonpositive, R2-Q1-linux-pdf]
+  ROUND2_TODO: [R2-FR5-owner, R2-FR5-reviewer, R2-driver-id-scan, R2-perf, R2-restore, R2-billing-mock]
   TODO: [GLP-004, GLP-013, GLP-025, GLP-026]
   BLOCKED: {GLP-016: L3, GLP-017: L3, GLP-018: S9, GLP-019: S9, GLP-020: D-08}
 
@@ -140,12 +177,13 @@ decisions:   # SPEC §9.2 — none recorded in repo
   D-03: "IMPLEMENTED as proposed default (Tier A > B > EST); unsigned"
   D-04: OPEN
   D-05: OPEN
-  D-06: OPEN   # price explicitly undecided in SPEC
+  D-06: PROPOSED  # Round 2: VND 4m/month (~150 vehicles) + VND 10m/Pack — to validate (T0.10), not signed
   D-07: OPEN
-  D-08: OPEN   # M1 = self-download pack only
+  D-08: PROPOSED  # Round 2: named reviewer + scoped files + purpose + expiry + revoke + AccessEvent; recorded transfer fallback
   D-09: "IMPLEMENTED as proposed (no benchmark); unsigned"
   D-10: OPEN
-  D-11: OPEN   # legacy esg app uses same stack (FastAPI+Next); auth via authlib/Google
+  D-11: PROPOSED  # Round 2: Keycloak OIDC + MFA, roles in FastAPI; fallback partner OIDC if > 3m/month ceiling
+  R2-infra: PROPOSED  # Viettel Cloud; PostgreSQL + private object storage; Postgres job queue (only if p95 fails); WeasyPrint pinned Linux; RLS
   D-12: "PROPOSED values in code; unsigned"
 
 gates:   # SPEC §9.1 — no evidence in repo for any
@@ -169,6 +207,9 @@ known_issues:   # see ARCHITECTURE §12
   - H8 Docker Python 3.12 vs local .venv Python 3.14
   - esg-legacy/api/app/llm.py imports missing llm_anthropic.py
   - .gitignore entry for admin.txt not yet committed (admin.txt itself untracked — keep it that way)
+  - Frozen pack files live on local disk DATA_DIR/packs; losing the volume = integrity_error on download (by design: never serve wrong bytes). Needs backup (T13.4) / object storage (T1.12)
+  - Pack content 01-ho-so-doanh-nghiep.json includes tax_id; 02 includes plates — allowlist review needed before bank sharing (T11.11)
+  - docs/Part-II-Technical-Documentation.md pricing/infra statements conflict with ROUND2 (4m/month, Viettel Cloud, Keycloak) — reconcile
 
 open_questions:   # VERIFY — need human answers; do not guess
   - Team members, roles (PO/MO/DL/DPO), and target dates per milestone
@@ -180,20 +221,24 @@ open_questions:   # VERIFY — need human answers; do not guess
   - Keep or delete esg-legacy/ (TX.4)
   - Is the GitHub repo private? (contains spec + legal analysis)
   - Real WTW diesel factor source and WTT method (gate L2)
+  - GLEC version: Round 1 doc says v3.1, UI says v3.3 — which is used? (T0.11)
+  - Viettel Cloud quote vs VND 3m/month ceiling; partner region approval
+  - Exact legal text of Law 91/2025/QH15, Decree 356/2025/NĐ-CP, Circular 64/2024/TT-NHNN as cited in Round 2 (LEG verify)
+  - Who approves a pack for external use when report is PUBLISHED but issues exist (e.g. pdf_failed)? Currently blocked automatically
 
-next_actions:   # ordered; pick first whose deps are met
-  1: "T1.10 human: review & commit rebrand/UI work (or split commits)"
-  2: "T0.1/T0.2 PO: answer open_questions, sign D-01..D-12, appoint MO/DL/DPO"
-  3: "T1.1+T1.2 add GitHub Actions CI + ruff/eslint configs (no behaviour change)"
-  4: "T1.3 Alembic baseline + run tests on Postgres"
-  5: "TX.3 pin Python version in CI; fix any 3.12/3.14 diff"
-  6: "T1.4 dev docker-compose stack"
-  7: "T1.5 split main.py into module routers (pure refactor, 30 tests stay green)"
-  8: "T2.1 after D-11: OIDC login; then T2.2–T2.5"
+next_actions:   # ordered by PLAN "Round 2 roadmap"; pick first whose deps are met
+  1: "human: review + commit Round 2 Q1 changes; push → confirm CI green on GitHub (T1.1/T1.11)"
+  2: "T0.11 data lead: reconcile GLEC v3.1 vs v3.3 label (VERIFY) ; T0.5/T0.6 factors → L2"
+  3: "T4.12 FR1 validation gaps: nonnegative activity everywhere, per-row source/age/estimate fields + tests"
+  4: "T1.1 complete CI: ruff + gitleaks (+ Trivy/Semgrep)"
+  5: "Q2-S1: T1.3 Alembic + Postgres tests → T1.12 object storage → T2.5 RLS"
+  6: "Q2-S2: T2.1/T2.2 Keycloak OIDC + MFA (D-11 proposed)"
+  7: "Q2-S3: T11.9 FR5 ShareGrant/AccessEvent → T11.11 driver-id scan → T2.9 isolation → T13.4 restore"
+  8: "T0.10 product: interviews 15 carriers + 3 banks, 5 pricing commitments (parallel, Q2)"
   9: "T4.3 ClamAV fail-closed + T12.5 rate-limit assistant (small, security)"
-  10: "T0.5/T0.6 MO+DL: factor candidates & thresholds → unblock T7.6 (L2)"
 
 handoff_log:   # append: date | who | tasks touched | result | next
   - "2026-12-03 | Claude (AI) | audit of repo; tests run 30/30 | created docs/Part-II-Technical-Documentation.md | –"
   - "2026-12-04 | Claude (AI) | docs only | created AGENTS.md, CLAUDE.md, docs/{ARCHITECTURE,PLAN,CHECKPOINT,STACK,INFRA}.md; no code changed | next_actions #1"
+  - "2026-12-05 | Claude (AI) | ROUND2 digest; T11.5,T11.7,T11.8,T1.11 DONE; T1.1,T4.12 PART | docs/ROUND2.md; PLAN Round 2 roadmap + new tasks; PackVersion freeze API+UI; FR6 payback; .github/workflows/ci.yml; tests 37/37 | next_actions #1"
 ```

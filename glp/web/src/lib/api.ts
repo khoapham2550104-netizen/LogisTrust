@@ -67,6 +67,9 @@ const EN: Record<string, string> = {
   bad_file_type: "Only .csv or .xlsx files are accepted.",
   file_too_large: "The file is too large.",
   already_resolved: "This exception has already been resolved.",
+  report_not_reviewed: "Only a report in REVIEW or PUBLISHED can be frozen into a pack.",
+  not_in_manifest: "This file is not part of the frozen pack.",
+  integrity_error: "A stored pack file failed its SHA-256 check. Download blocked; contact the administrator.",
 };
 
 export function errorText(e: any): string {

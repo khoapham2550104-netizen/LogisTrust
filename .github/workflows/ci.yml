@@ -1,0 +1,48 @@
+# CI tối thiểu (PLAN T1.2 / Round 2 Q1): test backend trên Linux (kèm WeasyPrint/PDF) và build web tĩnh (kèm tsc).
+# Không dùng secret nào. Không gửi dữ liệu ra dịch vụ ngoài ngoài GitHub.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: glp/api
+    steps:
+      - uses: actions/checkout@v4
+      - name: System libs for WeasyPrint (same as Dockerfile)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install uv (pinned as in Dockerfile)
+        run: pip install uv==0.13.5
+      - run: uv sync --frozen
+      - name: pytest (includes Round 2 FR4 freeze, FR6 payback, Linux PDF smoke)
+        run: uv run pytest -q
+
+  web:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: glp/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: glp/web/package-lock.json
+      - run: npm ci
+      - name: Static export build (runs TypeScript check)
+        run: npx next build
+        env:
+          STATIC_EXPORT: "1"

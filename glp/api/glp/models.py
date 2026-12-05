@@ -226,6 +226,28 @@ class Report(Base):
     __table_args__ = (UniqueConstraint("org_id", "period", "version"),)
 
 
+class PackVersion(Base):
+    """Readiness Pack đã chốt (Round 2 FR4). Tệp lưu theo SHA-256 ngoài CSDL (DATA_DIR/packs), manifest bất biến.
+    Sửa hồ sơ, đội xe hay nhập thêm dữ liệu sau khi chốt không làm đổi tệp, manifest hay ZIP của phiên bản này.
+    external_ok = được dùng bên ngoài (báo cáo PUBLISHED, không hệ số TEST, có PDF); ngược lại chỉ để rà soát nội bộ."""
+    __tablename__ = "pack_versions"
+    id: Mapped[int] = pk()
+    org_id: Mapped[int] = org_fk()
+    report_id: Mapped[int] = mapped_column(ForeignKey("reports.id"))
+    run_id: Mapped[int] = mapped_column(Integer)
+    period: Mapped[str] = mapped_column(String(7), index=True)
+    version: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16), default="FROZEN")  # FROZEN | SUPERSEDED
+    external_ok: Mapped[bool] = mapped_column(Boolean, default=False)
+    blockers: Mapped[list] = mapped_column(JSON, default=list)
+    manifest: Mapped[dict] = mapped_column(JSON)
+    manifest_hash: Mapped[str] = mapped_column(String(64))
+    zip_hash: Mapped[str] = mapped_column(String(64))
+    created_by: Mapped[str] = mapped_column(String(80), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    __table_args__ = (UniqueConstraint("org_id", "period", "version"),)
+
+
 class GpsPoint(Base):
     """Điểm GPS nhập từ tệp (adapter FILE_IMPORT, mục 3.5). Tọa độ chỉ dùng để tính km đối soát; giao diện không hiển thị tọa độ thô."""
     __tablename__ = "gps_points"
