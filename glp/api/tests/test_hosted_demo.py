@@ -1,5 +1,6 @@
 """Hosted sample-data demo uses a separate access gate and scoped reviewer grants."""
 from fastapi.testclient import TestClient
+import pytest
 
 from glp import demo_access
 from glp.config import settings
@@ -11,6 +12,27 @@ V1 = "/api/v1"
 
 def enter(client, destination="/"):
     return client.post("/demo-access", data={"access_code": ACCESS, "return_to": destination}, follow_redirects=False)
+
+
+def test_render_demo_code_can_be_pasted_from_a_multiline_value(monkeypatch):
+    """GLP-014: The hosted demo accepts the saved code after the browser sanitizes a paste."""
+    code = "Ab" + "x" * 125 + "9"
+    monkeypatch.setattr(settings, "hosted_demo", True)
+    monkeypatch.setattr(settings, "demo_access_code", f"  {code[:2]}\r\n{code[2:]} \n")
+    monkeypatch.setattr(settings, "demo_session_secret", "x" * 48)
+    demo_access.failures.clear()
+    demo_access.validate_settings()
+    client = TestClient(app, base_url="https://testserver")
+
+    assert client.post("/demo-access", data={"access_code": code.lower()}).status_code == 403
+    response = client.post("/demo-access", data={"access_code": f"  {code} "}, follow_redirects=False)
+    assert response.status_code == 303
+    assert client.get(f"{V1}/demo-mode").json()["hosted"] is True
+
+    monkeypatch.setattr(settings, "demo_access_code", "  short\r\n")
+    with pytest.raises(RuntimeError, match="requires DEMO_ACCESS_CODE"):
+        demo_access.validate_settings()
+    demo_access.failures.clear()
 
 
 def test_hosted_demo_gate_and_review(monkeypatch):

@@ -39,6 +39,7 @@ steps:   # summary per SPEC step
   S13_golive: TODO
 
 tasks:
+  render_demo_code: DONE  # Hosted form accepts Render copy/paste formatting; live access needs owner code.
   T0.1: UNK
   T0.2: UNK
   T0.3: UNK
@@ -242,4 +243,5 @@ handoff_log:   # append: date | who | tasks touched | result | next
   - "2026-12-04 | Claude (AI) | docs only | created AGENTS.md, CLAUDE.md, docs/{ARCHITECTURE,PLAN,CHECKPOINT,STACK,INFRA}.md; no code changed | next_actions #1"
   - "2026-12-05 | Claude (AI) | ROUND2 digest; T11.5,T11.7,T11.8,T1.11 DONE; T1.1,T4.12 PART | docs/ROUND2.md; PLAN Round 2 roadmap + new tasks; PackVersion freeze API+UI; FR6 payback; .github/workflows/ci.yml; tests 37/37 | next_actions #1"
   - "2026-12-05 | Codex + Antigravity | score-refinement | local FR5/FR7 handoff, import IDs and 38 Windows API tests; production identity and staging stay open | keep D-08 and T2.1 pending"
+  - "2026-12-06 | Codex | Render demo code | normalize browser paste and Render environment value consistently; 40 Windows API tests pass | verify live entry with the owner"
 ```

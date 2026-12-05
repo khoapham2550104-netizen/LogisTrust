@@ -25,15 +25,20 @@ PRIVATE = {"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow", "Re
 RETURN_PATHS = frozenset({"/", "/review", "/readiness", "/import", "/reports", "/fleet", "/operations", "/quality", "/settings", "/methods", "/legal", "/assistant"})
 
 
+def normalize_code(value: str) -> str:
+    # Render accepts multiline values, while HTML password fields remove CR and LF on paste.
+    return value.replace("\r", "").replace("\n", "").strip()
+
+
 def validate_settings() -> None:
-    if settings.hosted_demo and (not 12 <= len(settings.demo_access_code) <= 128 or len(settings.demo_session_secret) < 32):
+    if settings.hosted_demo and (not 12 <= len(normalize_code(settings.demo_access_code)) <= 128 or len(settings.demo_session_secret) < 32):
         raise RuntimeError("Hosted demo requires DEMO_ACCESS_CODE (12–128 characters) and DEMO_SESSION_SECRET (minimum 32 characters).")
 
 
 def signature(payload: str) -> str:
     secret = settings.demo_session_secret.encode()
     # Rotating the access code invalidates existing demo sessions as well.
-    material = f"{settings.demo_access_code}\0{payload}".encode()
+    material = f"{normalize_code(settings.demo_access_code)}\0{payload}".encode()
     return hmac.new(secret, material, hashlib.sha256).hexdigest()
 
 
@@ -75,7 +80,7 @@ small{{color:#47645e}} .error{{color:#8f2020}}
 <p>Nhập mã mà nhóm LogisTrust cung cấp. Phiên thử dùng dữ liệu đội xe mẫu.</p>{error}
 <form method="post" action="{ACCESS_PATH}">
 <label for="access-code">Mã vào demo</label>
-<input id="access-code" name="access_code" type="password" required maxlength="128" autocomplete="current-password">
+<input id="access-code" name="access_code" type="password" required autocomplete="current-password">
 <input id="return-to" name="return_to" type="hidden" value="{escape(destination, quote=True)}">
 <button type="submit">Vào LogisTrust</button></form></main>
 <script>if(location.pathname!=="{ACCESS_PATH}")document.getElementById("return-to").value=location.pathname+location.hash;</script>
@@ -105,10 +110,10 @@ async def sign_in(request: Request):
         failures.popleft()
     if len(failures) >= FAILURE_LIMIT:
         return page(429, "Đã có nhiều lần nhập sai. Vui lòng thử lại sau một phút.", destination)
-    candidate = fields.get("access_code", [""])[0]
+    candidate = normalize_code(fields.get("access_code", [""])[0])
     # Compare fixed-length digests so both values use the same representation.
     actual = hashlib.sha256(candidate.encode()).digest()
-    expected = hashlib.sha256(settings.demo_access_code.encode()).digest()
+    expected = hashlib.sha256(normalize_code(settings.demo_access_code).encode()).digest()
     if not hmac.compare_digest(actual, expected):
         failures.append(now)
         return page(403, "Mã vào demo chưa đúng.", destination)
