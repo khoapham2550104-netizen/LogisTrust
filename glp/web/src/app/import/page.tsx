@@ -39,11 +39,12 @@ function Inner() {
   const { tick, refresh, me } = useApp();
   const { tr } = useI18n();
   const { data: meta } = useApi<any>("/meta");
+  const { data: mode } = useApi<{ hosted: boolean }>("/demo-mode");
   const { data: jobs } = useApi<any[]>("/imports", [tick]);
   const [revert, setRevert] = useState<{ id: number; reason: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
-  if (!meta || !jobs) return <Loading />;
+  if (!meta || !jobs || !mode) return <Loading />;
   async function doRevert(e: React.FormEvent) {
     e.preventDefault();
     if (!revert) return;
@@ -63,8 +64,9 @@ function Inner() {
   }
   return (
     <>
+      {mode.hosted && <Notice>{tr("Bản demo trực tuyến dùng dữ liệu mẫu. Chọn “Dữ liệu mẫu” trên thanh đầu trang để bắt đầu.", "The hosted demo uses sample data. Select Sample data in the top bar to start.")}</Notice>}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {ORDER.map((name, i) => <TemplateCard key={name} n={i + 1} name={name} t={meta.templates[name]} last={jobs.find((j) => j.template === name)} onDone={refresh} />)}
+        {ORDER.map((name, i) => <TemplateCard key={name} n={i + 1} name={name} t={meta.templates[name]} last={jobs.find((j) => j.template === name)} onDone={refresh} sampleOnly={mode.hosted} />)}
       </div>
       <Card className="flex flex-col gap-3 !p-5">
         <h2 className="m-0 text-[18px] font-bold">{tr("Lịch sử nhập", "Import history")}</h2>
@@ -103,7 +105,7 @@ function Inner() {
   );
 }
 
-function TemplateCard({ n, name, t, last, onDone }: { n: number; name: string; t: any; last?: any; onDone: () => void }) {
+function TemplateCard({ n, name, t, last, onDone, sampleOnly }: { n: number; name: string; t: any; last?: any; onDone: () => void; sampleOnly: boolean }) {
   const { tr, lang } = useI18n();
   const en = lang === "en" ? EN_TEMPLATE[name] : null;
   const input = useRef<HTMLInputElement>(null);
@@ -149,7 +151,7 @@ function TemplateCard({ n, name, t, last, onDone }: { n: number; name: string; t
       </div>
       <p className="m-0 flex-1 text-[13px] leading-relaxed text-muted">{en?.[1] ?? t.notes}</p>
       <div className="flex flex-wrap gap-2">
-        <Button busy={busy} onClick={() => input.current?.click()}>{tr("Chọn tệp", "Choose file")}</Button>
+        {!sampleOnly && <Button busy={busy} onClick={() => input.current?.click()}>{tr("Chọn tệp", "Choose file")}</Button>}
         {retry && <Button variant="secondary" disabled={busy} onClick={() => upload(retry.file, retry.id)}>{tr("Thử lại lần nhập", "Retry import")}</Button>}
         <Button variant="ghost" onClick={() => download(`/templates/${name}.csv`, `${name}.csv`)}>{tr("Tải template", "Download template")}</Button>
         <input ref={input} type="file" hidden accept=".csv,.xlsx" onChange={(e) => (upload(e.target.files?.[0]), (e.target.value = ""))} />

@@ -21,7 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import emissions, handoff, ingestion, knowledge, quality, reporting, samples, scenario
+from . import demo_access, emissions, handoff, ingestion, knowledge, quality, reporting, samples, scenario
 from .config import settings
 from .core import (ROLES, ApiError, actor_of, audit, current_org, current_session, new_session, owned, require, session_of, start_guest,
                    verify_audit_chain)
@@ -36,6 +36,7 @@ V1 = "/api/v1"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    demo_access.validate_settings()
     Base.metadata.create_all(engine)
     migrate()
     with SessionLocal() as db:
@@ -45,6 +46,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="LogisTrust API", version="0.1.0-m1", lifespan=lifespan)
 app.include_router(handoff.router)
+app.include_router(demo_access.router)
+app.middleware("http")(demo_access.guard)
 
 
 @app.middleware("http")
@@ -85,6 +88,11 @@ def org_out(o: Organization) -> dict:
 @get("/health")
 def health():
     return {"status": "ok", "version": app.version}
+
+
+@get("/demo-mode")
+def demo_mode():
+    return {"hosted": settings.hosted_demo}
 
 
 def me_out(s: GuestSession) -> dict:

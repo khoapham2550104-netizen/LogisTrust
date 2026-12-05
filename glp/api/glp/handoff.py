@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import reporting
+from . import demo_access, reporting
 from .config import settings
 from .core import ApiError, audit, current_org, owned, require, sha256
 from .db import get_db
@@ -26,14 +26,19 @@ def local(request: Request) -> bool:
     return bool(request.client and request.client.host in {"127.0.0.1", "::1"})
 
 
+def demo_available(request: Request) -> bool:
+    enrolled = demo_access.has_access(request) if settings.hosted_demo else local(request)
+    return settings.preview_handoff and enrolled
+
+
 def enabled(request: Request):
-    if not settings.preview_handoff or not local(request):
+    if not demo_available(request):
         raise ApiError(404, "preview_disabled", "Luồng chia sẻ minh họa chưa được bật.")
 
 
 @router.get("/preview-handoff/status")
 def status(request: Request):
-    return {"enabled": settings.preview_handoff and local(request)}
+    return {"enabled": demo_available(request)}
 
 
 class GrantIn(BaseModel):

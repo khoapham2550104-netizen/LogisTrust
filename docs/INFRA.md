@@ -63,6 +63,9 @@ Non-API data sources (manual, versioned in Factor Registry / legal library): emi
 |---|---|---|---|
 | `DATABASE_URL` | – (SQLite at `DATA_DIR/glp.db`) | config.py | `postgres://`/`postgresql://` auto-converted to psycopg3 |
 | `DATA_DIR` | `glp/api/data` (`/data` in image) | config.py | SQLite file, raw uploads `raw/`, tester code file |
+| `HOSTED_DEMO` | `0` | config.py | Enables the HTTPS interview gate and synthetic-data mode with company-profile and file uploads blocked |
+| `DEMO_ACCESS_CODE` | Render secret | demo_access.py | Interview code of 12–128 characters, required in hosted mode |
+| `DEMO_SESSION_SECRET` | Render-generated secret | demo_access.py | Signing material of at least 32 characters for the hosted demo session cookie |
 | `STATIC_DIR` | – (`/app/static` in image) | main.py | serve built web if `index.html` exists |
 | `COOKIE_SECURE` | `0` | core.py | set `1` behind HTTPS |
 | `SESSION_DAYS` | `7` | core.py | session lifetime |

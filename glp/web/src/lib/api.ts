@@ -16,7 +16,7 @@ export async function raw(path: string, opts: Opts = {}): Promise<Response> {
   if (opts.invite) headers.set("Authorization", `Bearer ${opts.invite}`);
   const res = await fetch(`${API}${path}`, {
     method: opts.method ?? (opts.json !== undefined || opts.form ? "POST" : "GET"),
-    credentials: opts.invite ? "omit" : "same-origin",
+    credentials: "same-origin",
     cache: opts.invite ? "no-store" : "default",
     headers,
     body: opts.json !== undefined ? JSON.stringify(opts.json) : opts.form,
