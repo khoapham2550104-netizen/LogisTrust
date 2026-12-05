@@ -432,6 +432,11 @@ def freeze_pack(db: Session, org: Organization, rep: Report, run: CalculationRun
     if rep.status not in ("REVIEW", "PUBLISHED"):
         raise ApiError(409, "report_not_reviewed", "Chỉ chốt gói từ báo cáo đã gửi duyệt (REVIEW) hoặc đã phát hành (PUBLISHED).")
     files, issues = _pack_files(db, org, rep, run)
+    from .config import settings
+    if settings.preview_handoff and run.uses_test_factors:
+        from .handoff import demo_files
+
+        files.update(demo_files(run, files["05-ket-qua-kich-ban.json"]))
     blockers = pack_blockers(rep, run, issues)
     last = db.scalar(select(PackVersion).where(PackVersion.org_id == org.id, PackVersion.period == run.period)
                      .order_by(PackVersion.version.desc()).limit(1))

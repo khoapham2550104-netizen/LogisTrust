@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Kpi, StateBadge } from "@/components/bits";
 import { Shell } from "@/components/Shell";
+import { PackHandoff } from "@/components/PackHandoff";
 import { Button, Card, Field, inputCls, Loading, Notice } from "@/components/ui";
 import { api, download, errorText } from "@/lib/api";
 import { useApp } from "@/lib/app";
@@ -169,6 +170,9 @@ function Inner() {
         <div className="flex flex-col gap-1">
           <h2 className="m-0 text-[18px] font-bold">Green Fleet Financing Readiness Pack</h2>
           <p className="m-0 text-[14px] text-muted">{tr("Gói ZIP gồm 8 phần kèm manifest SHA-256 từng tệp. Bản nháp dựng lại từ dữ liệu hiện tại mỗi lần tải nên có thể đổi. Owner “chốt gói” để có phiên bản bất biến: sửa hồ sơ hay đội xe sau đó không làm đổi gói đã chốt. Chưa chia sẻ trực tiếp cho ngân hàng; doanh nghiệp tự gửi gói.", "A ZIP with 8 sections and a SHA-256 manifest of every file. The draft is rebuilt from current data on every download, so it can change. The owner “freezes” a pack to get an immutable version: later profile or fleet edits do not change it. No direct bank sharing yet; the company sends the pack itself.")}</p>
+          {owner && live.some((r) => r.status === "DRAFT") && <p className="m-0 text-sm text-muted">
+            {tr("Để chốt bản nháp, mở ", "To freeze a draft, open ")}<Link href="/reports">{tr("Tính và báo cáo", "Reports")}</Link>{tr(" và chọn Gửi duyệt.", " and select Submit for review.")}
+          </p>}
         </div>
         <ol className="m-0 grid gap-1 pl-5 text-[14px] md:grid-cols-2">{SECTIONS.map(([vi, en]) => <li key={vi}>{tr(vi, en)}</li>)}</ol>
         {live.length === 0 ? <Notice>{tr("Cần một báo cáo trước.", "A report is needed first.")} <Link href="/reports">{tr("Tính và tạo báo cáo", "Calculate and create a report")}</Link>.</Notice> : (
@@ -205,6 +209,7 @@ function Inner() {
         )}
         <p className="m-0 text-[12.5px] text-muted">{tr("Gói không chứa kết luận tín dụng và không dùng cụm “đủ điều kiện vay”. Báo cáo dùng hệ số TEST sẽ mang nhãn TEST / ILLUSTRATIVE ONLY.", "The pack contains no credit conclusion and never states loan eligibility. Reports using TEST factors carry the TEST / ILLUSTRATIVE ONLY label.")}</p>
       </Card>
+      <PackHandoff packs={packs} />
     </>
   );
 }

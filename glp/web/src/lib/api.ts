@@ -8,13 +8,17 @@ export class ApiError extends Error {
   }
 }
 
-type Opts = { method?: string; json?: unknown; form?: FormData };
+type Opts = { method?: string; json?: unknown; form?: FormData; invite?: string };
 
 export async function raw(path: string, opts: Opts = {}): Promise<Response> {
+  const headers = new Headers();
+  if (opts.json !== undefined) headers.set("content-type", "application/json");
+  if (opts.invite) headers.set("Authorization", `Bearer ${opts.invite}`);
   const res = await fetch(`${API}${path}`, {
     method: opts.method ?? (opts.json !== undefined || opts.form ? "POST" : "GET"),
-    credentials: "same-origin",
-    headers: opts.json !== undefined ? { "content-type": "application/json" } : undefined,
+    credentials: opts.invite ? "omit" : "same-origin",
+    cache: opts.invite ? "no-store" : "default",
+    headers,
     body: opts.json !== undefined ? JSON.stringify(opts.json) : opts.form,
   });
   if (!res.ok) {
@@ -32,8 +36,8 @@ export async function api<T = any>(path: string, opts: Opts = {}): Promise<T> {
 }
 
 /** Tải tệp về máy; trả SHA-256 máy chủ ghi ở header (nếu có). */
-export async function download(path: string, fallbackName: string): Promise<string | null> {
-  const res = await raw(path);
+export async function download(path: string, fallbackName: string, opts: Opts = {}): Promise<string | null> {
+  const res = await raw(path, opts);
   const blob = await res.blob();
   const cd = res.headers.get("content-disposition") ?? "";
   const name = /filename="([^"]+)"/.exec(cd)?.[1] ?? fallbackName;

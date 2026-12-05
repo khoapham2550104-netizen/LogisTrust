@@ -12,11 +12,12 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .config import settings
-from .core import ApiError, audit, sha256, transition
-from .models import EnergyTx, GpsPoint, ImportJob, Organization, Shipment, Subcontract, TripLeg, Vehicle
+from .core import ApiError, audit, canonical, sha256, transition
+from .models import EnergyTx, GpsPoint, ImportJob, ImportRequest, Organization, Shipment, Subcontract, TripLeg, Vehicle
 
 VN_OFFSET = timedelta(hours=7)
 
@@ -161,7 +162,11 @@ def read_rows(content: bytes, filename: str) -> tuple[list[str], list[dict]]:
                 for r in wb.active.iter_rows(values_only=True)]
     else:
         text = content.decode("utf-8-sig")
-        dialect = csv.Sniffer().sniff(text[:2000], delimiters=",;\t") if text.strip() else csv.excel
+        try:
+            dialect = csv.Sniffer().sniff(text[:2000], delimiters=",;\t") if text.strip() else csv.excel
+        except csv.Error:
+            # Let required-header validation handle short and single-column files.
+            dialect = csv.excel
         rows = list(csv.reader(io.StringIO(text), dialect))
     rows = [r for r in rows if any(str(c).strip() for c in r)]
     if not rows:
@@ -402,18 +407,43 @@ def _context(db: Session, org: Organization, template: str) -> dict:
     return ctx
 
 
-def run_import(db: Session, org: Organization, template: str, filename: str, content: bytes) -> tuple[ImportJob, bool]:
-    """Trả (job, đã_có_từ_trước)."""
+def run_import(db: Session, org: Organization, template: str, filename: str, content: bytes,
+               import_id: str | None = None) -> tuple[ImportJob, bool]:
+    """Gắn mã yêu cầu và kết quả nhập trong cùng giao dịch; giữ tương thích với lệnh không gửi mã."""
     if template not in TEMPLATES:
         raise ApiError(422, "unknown_template", "Template không hợp lệ.")
     file_hash = sha256(content)
+    reservation = None
+    if import_id:
+        key = (org.id, import_id)
+        fingerprint = sha256(canonical([template, filename, file_hash]))
+        reservation = ImportRequest(org_id=org.id, request_id=import_id, fingerprint=fingerprint)
+        db.add(reservation)
+        try:
+            db.flush()
+        except IntegrityError:
+            db.rollback()
+            prior = db.get(ImportRequest, key)
+            if prior is None:
+                raise
+            if prior.fingerprint != fingerprint:
+                raise ApiError(409, "import_id_conflict", "Mã lần nhập này đã gắn với tệp hoặc mẫu khác.") from None
+            job = db.get(ImportJob, prior.job_id) if prior.job_id else None
+            if job is None or job.org_id != key[0]:
+                raise ApiError(409, "import_id_unavailable", "Kết quả của lần nhập trước chưa sẵn sàng.") from None
+            return job, True
     old = db.scalar(select(ImportJob).where(ImportJob.org_id == org.id, ImportJob.template == template, ImportJob.file_hash == file_hash,
                                             ImportJob.status.in_(["COMPLETED", "COMPLETED_WITH_WARNINGS"])))
     if old:
+        if reservation is not None:
+            reservation.job_id = old.id
+            db.commit()
         return old, True
     job = ImportJob(org_id=org.id, template=template, filename=filename[:255], file_hash=file_hash)
     db.add(job)
     db.flush()
+    if reservation is not None:
+        reservation.job_id = job.id
     transition(job, "import_job", "SCANNING")
     try:
         scan(content, filename)

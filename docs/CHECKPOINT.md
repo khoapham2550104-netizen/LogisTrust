@@ -139,8 +139,8 @@ tasks:
   T11.6: TODO
   T11.7: DONE  # PackVersion model, POST /reports/{id}/packs (OWNER), GET /packs, /packs/{id}, /packs/{id}/files/{name}, /packs/{id}/pack.zip; UI on /readiness
   T11.8: DONE  # scenario.economics, method energy-only-payback-v1; UI fields; prices never prefilled
-  T11.9: TODO  # FR5 — deps T2.1, D-08
-  T11.10: TODO
+  T11.9: PART  # scope, expiry, revocation and audit in loopback TEST demo; production remains gated by T2.1 and D-08
+  T11.10: PART  # local evidence checklist, requests and visible expiry warning; automated reminders remain planned
   T11.11: TODO
   T12.1: PART
   T12.2: TODO
@@ -241,4 +241,5 @@ handoff_log:   # append: date | who | tasks touched | result | next
   - "2026-12-03 | Claude (AI) | audit of repo; tests run 30/30 | created docs/Part-II-Technical-Documentation.md | –"
   - "2026-12-04 | Claude (AI) | docs only | created AGENTS.md, CLAUDE.md, docs/{ARCHITECTURE,PLAN,CHECKPOINT,STACK,INFRA}.md; no code changed | next_actions #1"
   - "2026-12-05 | Claude (AI) | ROUND2 digest; T11.5,T11.7,T11.8,T1.11 DONE; T1.1,T4.12 PART | docs/ROUND2.md; PLAN Round 2 roadmap + new tasks; PackVersion freeze API+UI; FR6 payback; .github/workflows/ci.yml; tests 37/37 | next_actions #1"
+  - "2026-12-05 | Codex + Antigravity | score-refinement | local FR5/FR7 handoff, import IDs and 38 Windows API tests; production identity and staging stay open | keep D-08 and T2.1 pending"
 ```

@@ -110,19 +110,24 @@ function TemplateCard({ n, name, t, last, onDone }: { n: number; name: string; t
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<any>(null);
   const [err, setErr] = useState("");
-  async function upload(file?: File) {
+  const [retry, setRetry] = useState<{ file: File; id: string } | null>(null);
+  async function upload(file?: File, previousId?: string) {
     if (!file) return;
+    const id = previousId ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
     setBusy(true);
     setErr("");
     setRes(null);
+    setRetry(null);
     const form = new FormData();
     form.append("template", name);
     form.append("file", file, file.name);
+    form.append("import_id", id);
     try {
       setRes(await api("/imports", { form }));
       onDone();
     } catch (e) {
       setErr(errorText(e));
+      if (e instanceof TypeError) setRetry({ file, id });
     } finally {
       setBusy(false);
     }
@@ -145,6 +150,7 @@ function TemplateCard({ n, name, t, last, onDone }: { n: number; name: string; t
       <p className="m-0 flex-1 text-[13px] leading-relaxed text-muted">{en?.[1] ?? t.notes}</p>
       <div className="flex flex-wrap gap-2">
         <Button busy={busy} onClick={() => input.current?.click()}>{tr("Chọn tệp", "Choose file")}</Button>
+        {retry && <Button variant="secondary" disabled={busy} onClick={() => upload(retry.file, retry.id)}>{tr("Thử lại lần nhập", "Retry import")}</Button>}
         <Button variant="ghost" onClick={() => download(`/templates/${name}.csv`, `${name}.csv`)}>{tr("Tải template", "Download template")}</Button>
         <input ref={input} type="file" hidden accept=".csv,.xlsx" onChange={(e) => (upload(e.target.files?.[0]), (e.target.value = ""))} />
       </div>

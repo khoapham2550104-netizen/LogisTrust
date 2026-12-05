@@ -1,19 +1,19 @@
 # ROUND2 — team decisions from the Round 2 rubric doc (AI-readable digest)
 
-Source: `docs/LogisTrust_Round_2_Technical_Rubric_Only.docx` (RMIT Hack-A-Venture 2026, Round 2, team Tứ Đại Thạch Hầu). This file = compact digest; on doubt, read the docx.
+Source: `docs/LogisTrust_Round_2_Technical_Rescored.docx` (RMIT Hack-A-Venture 2026, Round 2, team Tứ Đại Thạch Hầu). This file = compact digest; on doubt, read the docx.
 Authority (see AGENTS §1): ROUND2 decides **scope, priority, phase order, targets, infra choices**. SPEC v1.1 still decides **domain rules** (§3) and **gates** (§9). Conflict on a domain rule → SPEC wins + add VERIFY.
 Legend: ✅ done in code+test · 🟡 partial · ⬜ todo · ⛔ blocked (gate/decision).
 
 ## 1. Features (priority → status → PLAN task)
 | FR | Priority | What | Status | Tasks |
 |---|---|---|---|---|
-| FR1 Intake | High | import trip/fuel/invoice; link source; report errors; skip duplicates; missing headers → reject, 0 rows | 🟡 core ✅ (dup skip, missing headers tested); import-ID idempotency 🟡 (file-hash reuse only) | T4.6, T4.12, T4.13 |
+| FR1 Intake | High | import trip/fuel/invoice; link source; report errors; skip duplicates; missing headers → reject, 0 rows | ✅ core and keyed retries on score-refinement branch; same request returns prior job and a changed payload returns 409 | T4.6, T4.12, T4.13 |
 | FR2 Reconciliation | High | stock+trips reconcile; flag estimates; DQI with component scores + rule versions; critical flag blocks; correction saves actor+reason | ✅ (I6, GLP-027 tests) | T5.*, T6.* |
 | FR3 Carbon report | High | CO₂e, tkm, intensity; rerun hash match; TEST factor blocks publish | ✅ demo; real factors ⛔ L2 | T7.6, T8.* |
 | FR4 Pack freeze | High | approved v1 files+manifest unchanged after fleet/profile edits | ✅ `PackVersion` (2026-12-05) | T11.7 |
-| FR5 Bank handoff | High (planned) | ShareGrant: named reviewer, selected files of ONE PackVersion, purpose, expiry, approval; revoke; deny+log expired/revoked; AccessEvent per GET | ⬜ (needs reviewer identity → T2.1) | T11.9 |
+| FR5 Bank handoff | High (planned) | ShareGrant: named reviewer, selected files of ONE PackVersion, purpose, expiry, approval; revoke; deny+log expired/revoked; AccessEvent per GET | 🟡 loopback TEST demo with scoped link and audit; production identity still requires T2.1 and D-08 | T11.9 |
 | FR6 EV scenario | Medium | energy-cost payback + electricity-price sensitivity; savings ≤0 → no finite payback; disclose exclusions | ✅ `scenario.economics` (2026-12-05) | T11.8 |
-| FR7 Workflow aids | Low | reusable evidence checklists; expiry reminders | ⬜ | T4.11, T11.10 |
+| FR7 Workflow aids | Low | reusable evidence checklists; expiry reminders | 🟡 missing scenario flag, typed reviewer requests and visible grant expiry in demo; automatic reminders planned | T4.11, T11.10 |
 | FR8 Integrations | Deferred | GPS/TMS, bank API, PayOS (conditional Q4, SaaS only) | ⛔ L3/L4 | T10.*, T9.* |
 | Billing mock | Q4 | duplicate valid callbacks → exactly one paid transition; invalid signature → reject | ⬜ | T9.9 |
 

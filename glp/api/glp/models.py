@@ -90,6 +90,14 @@ class ImportJob(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
 
 
+class ImportRequest(Base):
+    __tablename__ = "import_requests"
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), primary_key=True)
+    request_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    job_id: Mapped[int | None] = mapped_column(ForeignKey("import_jobs.id"))
+
+
 class TripLeg(Base):
     __tablename__ = "trip_legs"
     id: Mapped[int] = pk()
@@ -246,6 +254,29 @@ class PackVersion(Base):
     created_by: Mapped[str] = mapped_column(String(80), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
     __table_args__ = (UniqueConstraint("org_id", "period", "version"),)
+
+
+class ShareGrant(Base):
+    __tablename__ = "preview_share_grants"
+    id: Mapped[int] = pk()
+    org_id: Mapped[int] = org_fk()
+    pack_id: Mapped[int] = mapped_column(ForeignKey("pack_versions.id"), index=True)
+    recipient: Mapped[str] = mapped_column(String(100))
+    purpose: Mapped[str] = mapped_column(String(200))
+    file_keys: Mapped[list] = mapped_column(JSON)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class EvidenceRequest(Base):
+    __tablename__ = "preview_evidence_requests"
+    id: Mapped[int] = pk()
+    org_id: Mapped[int] = org_fk()
+    grant_id: Mapped[int] = mapped_column(ForeignKey("preview_share_grants.id"), index=True)
+    category: Mapped[str] = mapped_column(String(30))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    __table_args__ = (UniqueConstraint("grant_id", "category"),)
 
 
 class GpsPoint(Base):

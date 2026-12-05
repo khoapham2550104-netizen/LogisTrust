@@ -21,6 +21,7 @@ class Settings:
         self.max_upload_mb = int(os.getenv("MAX_UPLOAD_MB", "5"))
         # Đăng nhập nhanh cho tester. TESTER_LOGIN=0 tắt hẳn (bản chạy thật).
         self.tester_login = os.getenv("TESTER_LOGIN", "1") == "1"
+        self.preview_handoff = os.getenv("PREVIEW_HANDOFF", "0") == "1"
         # Chỉ lưu SHA-256 (hex) của mã admin; mã gốc phát riêng cho tester. Không đặt thì không vào được quyền Admin.
         self.tester_admin_code_sha256 = os.getenv("TESTER_ADMIN_CODE_SHA256", "").strip().lower()
 

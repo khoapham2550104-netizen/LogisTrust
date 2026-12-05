@@ -21,7 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import emissions, ingestion, knowledge, quality, reporting, samples, scenario
+from . import emissions, handoff, ingestion, knowledge, quality, reporting, samples, scenario
 from .config import settings
 from .core import (ROLES, ApiError, actor_of, audit, current_org, current_session, new_session, owned, require, session_of, start_guest,
                    verify_audit_chain)
@@ -44,6 +44,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="LogisTrust API", version="0.1.0-m1", lifespan=lifespan)
+app.include_router(handoff.router)
 
 
 @app.middleware("http")
@@ -284,9 +285,11 @@ def template_file(name: str):
 
 
 @post("/imports")
-async def create_import(template: str = Form(...), file: UploadFile = File(...), org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+async def create_import(template: str = Form(...), file: UploadFile = File(...),
+                        import_id: str | None = Form(None, pattern=r"^[A-Za-z0-9_-]{8,64}$"),
+                        org: Organization = Depends(current_org), db: Session = Depends(get_db)):
     content = await file.read(settings.max_upload_mb * 1024 * 1024 + 1)
-    job, existed = ingestion.run_import(db, org, template, file.filename or "tep.csv", content)
+    job, existed = ingestion.run_import(db, org, template, file.filename or "tep.csv", content, import_id)
     return {**job_out(job), "reused": existed}
 
 
