@@ -19,3 +19,5 @@ dev = ["pytest>=8", "hypothesis>=6.100", "httpx>=0.27"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# `uv run pytest` (CI) does not put cwd on sys.path like `python -m pytest`; the project is not installed as a package.
+pythonpath = ["."]
