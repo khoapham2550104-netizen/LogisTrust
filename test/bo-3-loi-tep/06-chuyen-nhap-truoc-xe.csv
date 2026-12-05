@@ -1,0 +1,3 @@
+trip_id,plate,start_time,end_time,distance_km,distance_source,leg_no,is_empty,origin,destination
+T3-001,43C-333.10,2026-11-02 07:00,2026-11-02 09:00,90,ODO,1,0,Đà Nẵng,Hội An
+T3-001,43C-333.10,2026-11-02 10:00,2026-11-02 12:00,90,ODO,2,1,Hội An,Đà Nẵng

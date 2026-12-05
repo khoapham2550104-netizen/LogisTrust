@@ -1,0 +1,2 @@
+carrier_id,trip_ref,service_period,km,cargo_mass_t,carrier_name,intensity_gco2e_per_tkm,data_source
+NT-01,TN1-001,2026-11,320,8,Vận tải Đối tác A,95,CARRIER

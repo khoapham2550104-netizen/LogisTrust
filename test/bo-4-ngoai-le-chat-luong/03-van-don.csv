@@ -1,0 +1,6 @@
+waybill_id,trip_id,cargo_mass,cargo_mass_unit,customer,drop_leg,cargo_type
+VD4-001,T4-001,10,t,Công ty Khách HP,,
+VD4-002,T4-002,6,t,Công ty Khách ND,,
+VD4-003,T4-003,5,t,Công ty Khách BN,,
+VD4-004,T4-004,1.5,t,Công ty Khách HY,,
+VD4-005,T4-005,9,t,Công ty Hóa chất TN,1,Hóa chất công nghiệp

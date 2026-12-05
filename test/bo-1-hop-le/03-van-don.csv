@@ -1,0 +1,11 @@
+waybill_id,trip_id,cargo_mass,cargo_mass_unit,customer,drop_leg,cargo_type
+VD1-001,T1-001,8,t,Công ty Khách A,1,
+VD1-002,T1-001,5000,kg,Công ty Khách B,2,
+VD1-003,T1-002,12,t,Công ty Khách C,,
+VD1-004,T1-003,6,t,Công ty Khách A,,
+VD1-005,T1-004,7500,kg,Công ty Khách D,,
+VD1-006,T1-005,1.2,t,Cửa hàng E,1,
+VD1-007,T1-005,800,kg,Cửa hàng F,2,
+VD1-008,T1-006,2,t,Công ty Khách B,,
+VD1-009,T1-007,600,kg,Cửa hàng G,,
+VD1-010,T1-008,0.5,t,Cửa hàng H,,

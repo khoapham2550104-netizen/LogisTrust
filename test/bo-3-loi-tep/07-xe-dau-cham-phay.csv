@@ -1,0 +1,3 @@
+plate;vehicle_type;payload_t;fuel_type;year;ownership;rate_per_100km
+43C-333.10;TRUCK_LIGHT;2,5;DIESEL;2021;OWNED;
+43C-333.11;VAN;1;DIESEL;2022;OWNED;11,5
