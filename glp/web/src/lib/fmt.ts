@@ -7,6 +7,7 @@ export function setFmtLang(l: "vi" | "en") {
 }
 
 export const fmtLang = () => LANG;
+export const locale = () => LOC;
 
 export function vn(x: string | number | null | undefined, digits = 1): string {
   if (x === null || x === undefined || x === "") return "N/A";
@@ -16,6 +17,9 @@ export function vn(x: string | number | null | undefined, digits = 1): string {
 }
 export const kg = (x: string | null | undefined) => (x == null ? "N/A" : Number(x) >= 10000 ? `${vn(Number(x) / 1000, 2)} tCO2e` : `${vn(x, 1)} kgCO2e`);
 const asDate = (iso: string) => new Date(iso.length > 10 && !/[zZ]|[+-]\d\d:\d\d$/.test(iso) ? iso + "Z" : iso);
+export const dayLabel = (iso: string) => /^\d{4}-\d{2}-\d{2}$/.test(iso)
+  ? new Intl.DateTimeFormat(LOC, { dateStyle: "medium", timeZone: "UTC" }).format(asDate(iso))
+  : iso;
 export const dt = (iso?: string | null) =>
   iso ? asDate(iso).toLocaleString(LOC, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

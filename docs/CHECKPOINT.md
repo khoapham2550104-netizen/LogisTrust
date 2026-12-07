@@ -40,6 +40,10 @@ steps:   # summary per SPEC step
 
 tasks:
   render_demo_code: DONE  # Hosted form accepts Render copy/paste formatting; live access needs owner code.
+  ui_visual_refinement: DONE(Codex,2026-12-07)
+  ui_forest_scroll: DONE(Codex,2026-12-07)
+  ui_bilingual_motion: DONE(Codex,2026-12-07)
+  ui_plain_language: DONE(Codex,2026-12-07)
   T0.1: UNK
   T0.2: UNK
   T0.3: UNK
@@ -244,4 +248,8 @@ handoff_log:   # append: date | who | tasks touched | result | next
   - "2026-12-05 | Claude (AI) | ROUND2 digest; T11.5,T11.7,T11.8,T1.11 DONE; T1.1,T4.12 PART | docs/ROUND2.md; PLAN Round 2 roadmap + new tasks; PackVersion freeze API+UI; FR6 payback; .github/workflows/ci.yml; tests 37/37 | next_actions #1"
   - "2026-12-05 | Codex + Antigravity | score-refinement | local FR5/FR7 handoff, import IDs and 38 Windows API tests; production identity and staging stay open | keep D-08 and T2.1 pending"
   - "2026-12-06 | Codex | Render demo code | normalize browser paste and Render environment value consistently; 40 Windows API tests pass | verify live entry with the owner"
+  - "2026-12-07 | Codex | UI visual refinement from main eb2bdf5 | original light/dark palette, responsive dashboard/forms/tables, static build and tsc pass, 38 Windows API tests pass, browser checks 320–1440 px | local preview"
+  - "2026-12-07 | Codex | Forest background and scroll presentation | original 57 color declarations, existing interaction and API expressions matched, static build and tsc pass, 38 Windows API tests pass, verified 320–1440 px | local preview on 8095"
+  - "2026-12-07 | Codex | Bilingual UI and motion | 507 matching VI/EN keys, 57 colors and 69 API/file expressions preserved, 26 route-language checks at 320 px, report state and scroll retained, build and TypeScript pass, 38 Windows API tests pass | local preview on 8096"
+  - "2026-12-07 | Codex | Plain-language UI | document checklist and hidden exact CSV headers, grouped quality issues and next steps, clearer report and EV messages; static build, TypeScript, 38 Windows API tests and browser sample checks pass | local preview on 8096; hosted demo unchanged"
 ```

@@ -7,6 +7,7 @@
   --font-sans: var(--font-inter), system-ui, sans-serif;
 }
 
+/* Locked LogisTrust palette. Composition tokens below derive from these values. */
 /* Không dùng "inline" cho màu: tiện ích Tailwind trỏ tới biến CSS, nên giao diện tối chỉ cần đổi biến. */
 @theme {
   --color-surface: #ffffff;
@@ -21,6 +22,7 @@
   --color-brand: #1f7f5e;
   --color-brand-dark: #176549;
   --color-brand-soft: #e2f3eb;
+  --color-brand-ink: var(--color-brand-dark);
   --color-navy: #0f3a46;
   --color-navy-2: #16505e;
   --color-navy-line: #22606f;
@@ -34,6 +36,17 @@
   --color-bad: #a3342a;
   --color-bad-soft: #fbe9e6;
   --color-bad-line: #ecc2bb;
+  --color-control: #7b8d89;
+  --color-focus: var(--color-brand-dark);
+  --color-on-lime: #17262b;
+  --color-on-navy-muted: color-mix(in srgb, white 76%, var(--color-navy));
+  --color-on-navy-warn: #f2c56b;
+  --color-chart-edge: #35735e;
+  --radius-control: 0.5rem;
+  --radius-panel: 0.75rem;
+  --shadow-float: 0 8px 24px rgb(15 58 70 / 0.14);
+  --default-transition-duration: 160ms;
+  --default-transition-timing-function: ease-out;
 }
 
 /* Giao diện tối. Chữ trên nền tối đạt WCAG AA; nút xanh giữ sắc đậm để chữ trắng vẫn đủ tương phản. */
@@ -59,19 +72,229 @@
   --color-bad-soft: #3e1e1a;
   --color-bad-line: #6e3129;
   --color-ok-line: #2b5c48;
+  --color-brand-ink: #7fd8b1;
+  --color-control: #72878e;
+  --color-focus: var(--color-brand-ink);
+  --color-chart-edge: #95b0b7;
+  --shadow-float: 0 8px 24px rgb(0 0 0 / 0.28);
 }
-/* Xanh thương hiệu khi làm màu chữ trên nền tối thì sáng hơn; nền nút vẫn dùng sắc đậm. */
-:root[data-theme="dark"] :is(.text-brand, .text-brand-dark) { color: #7fd8b1; }
-:root[data-theme="dark"] { --color-link: #7fd8b1; --color-link-hover: #a6e6c8; }
+
+:root {
+  --app-forest-default: url("/images/forest-bg.webp");
+  --app-forest-bg: var(--app-forest-default);
+  --app-topbar-height: 4rem;
+  --app-frame-width: 96rem;
+  --app-content-width: 80rem;
+  --app-gutter: clamp(1rem, 3vw, 2.5rem);
+  --app-section-gap: clamp(1.5rem, 3vw, 2.5rem);
+  --app-surface: color-mix(in srgb, var(--color-surface) 96%, transparent);
+  --app-navy-surface: color-mix(in srgb, var(--color-navy) 96%, transparent);
+}
+
+@media (min-width: 48rem) {
+  :root { --app-topbar-height: 4.5rem; }
+}
 
 @layer base {
-  html { font-size: 15px; }
-  body { background: var(--color-page); color: var(--color-ink); font-family: var(--font-sans); }
-  a { color: var(--color-link, var(--color-brand)); }
-  a:hover { color: var(--color-link-hover, var(--color-brand-dark)); }
-  :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; border-radius: 6px; }
+  html { scroll-padding-block: calc(var(--app-topbar-height) + 1rem) 4.5rem; }
+  body { isolation: isolate; background: var(--color-page); color: var(--color-ink); font-family: var(--font-sans); line-height: 1.55; }
+  a { color: var(--color-brand-ink); }
+  a:hover { text-underline-offset: 0.2em; }
+  :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  input::placeholder, textarea::placeholder { color: var(--color-muted); opacity: 1; }
+  input:is([type="checkbox"], [type="radio"]) { accent-color: var(--color-brand); }
   button { cursor: pointer; }
   button:disabled { cursor: not-allowed; opacity: 0.55; }
   .tabular-nums { font-variant-numeric: tabular-nums; }
 }
-@media print { .no-print { display: none !important; } }
+
+@layer components {
+  .on-navy { --color-focus: var(--color-lime); }
+
+  .forest-scene {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: clip;
+    pointer-events: none;
+    background: var(--color-page);
+  }
+
+  .forest-scene::before, .forest-scene::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .forest-scene::before {
+    inset-block: -9%;
+    background: var(--app-forest-bg) center 44% / cover no-repeat,
+                var(--app-forest-default) center 44% / cover no-repeat;
+  }
+
+  .forest-scene::after {
+    background:
+      linear-gradient(180deg, transparent 26%, color-mix(in srgb, var(--color-page) 78%, transparent) 82%, var(--color-page)),
+      linear-gradient(90deg, color-mix(in srgb, var(--color-page) 76%, transparent), color-mix(in srgb, var(--color-page) 26%, transparent) 72%);
+  }
+
+  .scene-header {
+    min-height: var(--app-topbar-height);
+    isolation: isolate;
+  }
+
+  /* The blur sits behind the toolbar so fixed mobile menus keep the viewport as their containing block. */
+  .scene-header::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-bottom: 1px solid var(--color-line);
+    background: color-mix(in srgb, var(--color-surface) 94%, transparent);
+  }
+
+  .scene-header[data-scrolled]::before {
+    background: var(--app-surface);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 1px 12px color-mix(in srgb, var(--color-navy) 8%, transparent);
+  }
+
+  .scene-frame {
+    width: 100%;
+    max-width: var(--app-frame-width);
+    margin-inline: auto;
+  }
+
+  .scene-sidebar {
+    top: calc(var(--app-topbar-height) + 1rem);
+    height: calc(100dvh - var(--app-topbar-height) - 2rem);
+    background: var(--app-navy-surface);
+  }
+
+  .scene-main {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: var(--app-content-width);
+    padding-inline: var(--app-gutter);
+    gap: var(--app-section-gap);
+  }
+
+  .scene-intro, .scene-panel {
+    background: var(--app-surface);
+  }
+
+  .scene-intro {
+    min-width: 0;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-panel);
+    padding: clamp(1rem, 3.5vw, 2.5rem);
+  }
+
+  .scene-main[data-overview] .scene-intro {
+    background: color-mix(in srgb, var(--color-surface) 81%, transparent);
+    --app-hero-control: color-mix(in srgb, var(--color-control) 70%, var(--color-ink));
+  }
+
+  .scene-title {
+    font-size: clamp(1.875rem, 1.42rem + 1.7vw, 3.125rem);
+    line-height: 1.08;
+    letter-spacing: -0.04em;
+  }
+
+  .scene-summary {
+    background: var(--app-navy-surface);
+  }
+
+  .scene-footer {
+    border-top: 1px solid var(--color-line);
+    background: var(--app-surface);
+  }
+
+  @media (min-width: 75rem) {
+    .scene-main[data-overview] {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+      align-content: start;
+    }
+
+    .scene-main[data-overview] > * { grid-column: 1 / -1; }
+    .scene-main[data-overview]:has(> .scene-hero-panel) > .scene-intro {
+      grid-column: 1;
+      grid-row: 1;
+      min-height: clamp(22rem, 38vh, 30rem);
+      align-content: center;
+    }
+    .scene-main[data-overview] > .scene-hero-panel {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .scene-main[data-overview] .scene-title {
+      font-size: clamp(2.5rem, 3.5vw, 3.75rem);
+    }
+    .scene-hero-panel.scene-summary {
+      background: color-mix(in srgb, var(--color-navy) 91%, transparent);
+      backdrop-filter: blur(8px);
+    }
+  }
+
+  .data-scroll:focus-visible { outline-offset: -2px; }
+
+  .chart-bar {
+    box-shadow: inset 0 0 0 1px var(--color-chart-edge);
+  }
+}
+
+@keyframes forest-depth {
+  from { transform: translate3d(0, -2%, 0) scale(1.02); }
+  to { transform: translate3d(0, 4%, 0) scale(1.09); }
+}
+
+@keyframes chart-enter {
+  from { opacity: 0.75; transform: scaleY(0.72); }
+  to { opacity: 1; transform: scaleY(1); }
+}
+
+@keyframes section-enter {
+  from { opacity: 0.86; transform: translateY(0.5rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .scene-section-title {
+      animation: section-enter linear both;
+      animation-timeline: view(block);
+      animation-range: entry 5% entry 90%;
+    }
+    .scene-chart { view-timeline: --scene-chart block; }
+    .scene-chart .chart-bar {
+      transform-origin: bottom;
+      animation: chart-enter linear both;
+      animation-timeline: --scene-chart;
+      animation-range: entry 5% entry 90%;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) and (pointer: fine) {
+    .forest-scene::before {
+      animation: forest-depth linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 820px;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+@media print {
+  .no-print { display: none !important; }
+  .scene-main { display: flex !important; }
+  .scene-section-title, .scene-chart .chart-bar { animation: none; }
+}

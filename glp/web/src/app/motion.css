@@ -1,0 +1,184 @@
+:root {
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-enter: 520ms;
+  --motion-overlay: 260ms;
+  --motion-step: 65ms;
+  --motion-lift: 2px;
+  --motion-ambient: 30s;
+  --motion-section-offset: 0.875rem;
+}
+
+.forest-atmosphere {
+  position: absolute;
+  inset: -12%;
+  pointer-events: none;
+}
+
+.forest-atmosphere::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 66% 36%, color-mix(in srgb, var(--color-lime) 22%, transparent) 0%, transparent 57%);
+  opacity: 0.32;
+}
+
+.motion-scroll-progress {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--color-brand);
+  pointer-events: none;
+  display: none;
+}
+
+.motion-segments {
+  --segments: 2;
+  --selected: 0;
+  position: relative;
+  isolation: isolate;
+}
+
+.motion-segments-three { --segments: 3; }
+.motion-segments[data-index="1"] { --selected: 1; }
+.motion-segments[data-index="2"] { --selected: 2; }
+.motion-segments[data-index="3"] { --selected: 3; }
+.motion-segments[data-index="4"] { --selected: 4; }
+.motion-segments[data-index="5"] { --selected: 5; }
+.motion-segments[data-index="-1"]::before { opacity: 0; }
+.motion-segments-scroll[data-count="5"] { --segments: 5; }
+.motion-segments-scroll[data-count="6"] { --segments: 6; }
+.motion-segments-scroll > button { flex: 1 1 0; min-width: 0; }
+
+.motion-segments::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 2px auto 2px 2px;
+  width: calc((100% - 4px) / var(--segments));
+  border-radius: inherit;
+  background: var(--color-brand);
+  transform: translateX(calc(var(--selected) * 100%));
+  pointer-events: none;
+  transition: transform var(--motion-overlay) var(--motion-ease);
+}
+
+.motion-segment { color: var(--color-ink); }
+.motion-segment[aria-pressed="true"] { color: white; }
+.motion-segment[aria-current="page"] { color: white; }
+
+@media (max-width: 39.999rem) {
+  .motion-segments-scroll { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .motion-segments-scroll::before { display: none; }
+  .motion-segments-scroll .motion-segment[aria-pressed="true"] { background: var(--color-brand); }
+}
+
+.motion-action {
+  transition: transform 180ms var(--motion-ease), translate 180ms var(--motion-ease);
+}
+
+.motion-sheen { position: relative; }
+.motion-skeleton { position: relative; overflow: hidden; }
+.motion-skeleton::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(100deg, transparent, var(--app-surface), transparent);
+  pointer-events: none;
+}
+
+@keyframes headline-reveal {
+  from { clip-path: inset(0 0 100%); transform: translate3d(0, 0.56em, 0); }
+  to { clip-path: inset(-0.12em -0.06em -0.16em); transform: none; }
+}
+
+@keyframes editorial-rise {
+  from { opacity: 0.72; transform: translate3d(0, var(--motion-section-offset), 0) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes pop-in {
+  from { opacity: 0; transform: translate3d(0, 7px, 0) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes drawer-in {
+  from { opacity: 0.55; transform: translate3d(-28px, 0, 0); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes canopy-drift {
+  from { transform: translate3d(-5%, 2%, 0) scale(1); opacity: 0.24; }
+  to { transform: translate3d(5%, -4%, 0) scale(1.06); opacity: 0.43; }
+}
+
+@keyframes canopy-depth {
+  from { transform: translate3d(0, 4%, 0); }
+  to { transform: translate3d(0, -6%, 0); }
+}
+
+@keyframes skeleton-glint { to { transform: translateX(100%); } }
+@keyframes reading-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .motion-headline > span {
+    display: block;
+    animation: headline-reveal var(--motion-enter) var(--motion-ease);
+  }
+  .motion-intro-copy, .motion-intro-actions, .scene-hero-panel, .motion-state {
+    animation: pop-in var(--motion-enter) var(--motion-ease) backwards;
+  }
+  .motion-intro-copy { animation-delay: var(--motion-step); }
+  .motion-intro-actions, .scene-hero-panel { animation-delay: calc(var(--motion-step) * 2); }
+  .motion-pop { animation: pop-in var(--motion-overlay) var(--motion-ease); }
+  .motion-drawer { animation: drawer-in var(--motion-overlay) var(--motion-ease); }
+  .motion-skeleton::before { animation: skeleton-glint 1.5s linear infinite; }
+  .forest-atmosphere::before { animation: canopy-drift var(--motion-ambient) ease-in-out infinite alternate; }
+  .motion-action:active:not(:disabled) { transform: scale(0.97); }
+
+  @media (hover: hover) and (pointer: fine) {
+    .motion-action:hover:not(:disabled) { translate: var(--magnet-x, 0) calc(var(--magnet-y, 0px) - var(--motion-lift)); }
+    .motion-sheen::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border: 1px solid transparent;
+      border-radius: inherit;
+      background: radial-gradient(160px circle at var(--sheen-x, 50%) var(--sheen-y, 50%), var(--color-lime), transparent);
+      mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+      mask-composite: exclude;
+      opacity: 0;
+      transition: opacity 160ms ease;
+      pointer-events: none;
+    }
+    .motion-sheen[data-pointer]::after { opacity: 0.78; }
+  }
+
+  @supports (animation-timeline: scroll()) {
+    .motion-scroll-progress {
+      display: block;
+      transform-origin: left center;
+      animation: reading-progress linear both;
+      animation-timeline: scroll(root block);
+    }
+    .motion-reveal {
+      animation: editorial-rise linear both;
+      animation-timeline: view(block);
+      animation-range: entry 8% entry 92%;
+    }
+    .motion-reveal:focus-within { animation: none; }
+    .motion-reveal:nth-child(even) { animation-range: entry 22% entry 100%; }
+    @media (pointer: fine) {
+      .forest-atmosphere {
+        animation: canopy-depth linear both;
+        animation-timeline: scroll(root block);
+        animation-range: 0px 1000px;
+      }
+    }
+  }
+}
+
+@media print {
+  .motion-reveal, .motion-headline > span, .motion-state { animation: none !important; }
+}

@@ -1,35 +1,31 @@
 "use client";
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { useRef, useState } from "react";
 import { cx, inputCls } from "@/components/ui";
 import { StateBadge, Table } from "@/components/bits";
 import { Shell } from "@/components/Shell";
 import { Button, Card, Loading, Notice } from "@/components/ui";
-import { api, download, errorText } from "@/lib/api";
+import { api, download, errorMessage } from "@/lib/api";
 import { useApp } from "@/lib/app";
 import { dt, short } from "@/lib/fmt";
 import { useApi } from "@/lib/hooks";
-import { useI18n } from "@/lib/i18n";
+import { message, useI18n, type LocalizedText } from "@/lib/i18n";
+import { documentName, documentOrder, documents, fieldName, plainImportIssue, type DocumentKind } from "@/lib/plain";
 
-/** Tiêu đề và ghi chú template bằng tiếng Anh (máy chủ trả tiếng Việt). */
-const EN_TEMPLATE: Record<string, [string, string]> = {
-  vehicles: ["Vehicles", "vehicle_type: VAN, TRUCK_LIGHT, TRUCK_MEDIUM, TRUCK_HEAVY, TRACTOR. fuel_type: DIESEL, ELECTRIC, GASOLINE. rate_per_100km: verified consumption (L or kWh per 100 km), leave blank if unknown. payload_t is design payload, never used as cargo mass."],
-  trips: ["Trips / legs", "One row per leg; multi-drop trips have several rows with the same trip_id and leg_no 1, 2, 3… distance_source: GPS, ODO, MAP (map estimate), MANUAL. is_empty = 1 for an empty leg. origin and destination are optional. Times in Vietnam time."],
-  shipments: ["Waybills", "cargo_mass_unit: t or kg (kg is converted to tonnes, original value kept). drop_leg: leg where the cargo is delivered (blank = last leg). cargo_type: fill in for special cargo."],
-  fuel: ["Fuel", "Needs plate or depot_id. kind: PURCHASE (default), CONSUMPTION (issued/consumed per vehicle), STOCK_OPEN / STOCK_CLOSE (opening/closing stock). A purchase invoice is not consumption."],
-  electricity: ["Charging", "plate if metered per vehicle; otherwise kept at depot level, never split across vehicles."],
-  gps_points: ["GPS points", "Exported from your tracking system. plate maps the device to a vehicle (required the first time a device appears). GPS is used only to reconcile declared trip km; duplicates are dropped and implausible jumps (over 150 km/h) are flagged and not counted. Times in Vietnam time."],
-  subcontracted_transport: ["Subcontracted transport", "service_period as YYYY-MM. intensity_gco2e_per_tkm: emission intensity provided by the carrier (data_source = CARRIER). Reported separately, never added to your own fleet total; without intensity only tkm is reported."],
+type TemplateColumns = { required: string[]; optional: string[] };
+type ImportJob = {
+  id: number; template: string; filename: string; file_hash: string; status: string; created_at: string;
+  counts?: { rows?: number; created?: number };
+  errors: { row: number; code: string; field?: string; message: string }[];
+  error_count: number; reused?: boolean;
 };
-
-const ORDER = ["vehicles", "trips", "shipments", "fuel", "electricity", "gps_points", "subcontracted_transport"];
+const hasImportedRows = (job: ImportJob) =>
+  (job.status === "COMPLETED" || job.status === "COMPLETED_WITH_WARNINGS") && (job.counts?.created ?? 0) > 0;
 
 export default function ImportPage() {
-  const { tr } = useI18n();
+  const { translate, tr } = useI18n();
   return (
-    <Shell eyebrow={tr("Bước 1 · Nhập dữ liệu", "Step 1 · Import")} title={tr("Nhập dữ liệu", "Data import")}
-      sub={tr("Bảy template CSV/XLSX. Nhập theo thứ tự: xe → chuyến → vận đơn → nhiên liệu → điện; GPS và vận chuyển thuê ngoài là tùy chọn. Mỗi tệp được kiểm định dạng, quét, lưu bản gốc theo SHA-256; dòng lỗi được báo theo số dòng.",
-        "Seven CSV/XLSX templates. Import in order: vehicles → trips → waybills → fuel → charging; GPS and subcontracted transport are optional. Every file is format-checked, scanned and stored by SHA-256; errors are reported per row.")}>
+    <Shell eyebrow={translate("import.step-1-import")} title={translate("import.data-import")}
+      sub={tr("Xem tình trạng từng loại hồ sơ. Bắt đầu với danh sách xe, nhật ký chuyến đi và vận đơn, sau đó xem sổ nhiên liệu hoặc điện sạc theo loại xe.", "Check the status of each document type. Start with the fleet list, trip log and waybills, then review the fuel or charging records for your vehicles.")}>
       <Inner />
     </Shell>
   );
@@ -37,64 +33,90 @@ export default function ImportPage() {
 
 function Inner() {
   const { tick, refresh, me } = useApp();
-  const { tr } = useI18n();
-  const { data: meta } = useApi<any>("/meta");
+  const { translate, tr, lang } = useI18n();
+  const { data: meta } = useApi<{ templates: Record<DocumentKind, TemplateColumns> }>("/meta");
   const { data: mode } = useApi<{ hosted: boolean }>("/demo-mode");
-  const { data: jobs } = useApi<any[]>("/imports", [tick]);
+  const { data: jobs } = useApi<ImportJob[]>("/imports", [tick]);
   const [revert, setRevert] = useState<{ id: number; reason: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: LocalizedText } | null>(null);
   if (!meta || !jobs || !mode) return <Loading />;
+  const imports = documentOrder.map((name) => {
+    const latest = jobs.find((job) => job.template === name);
+    const received = jobs.find((job) => job.template === name && hasImportedRows(job));
+    return { name, latest, received };
+  });
   async function doRevert(e: React.FormEvent) {
     e.preventDefault();
     if (!revert) return;
     setBusy(true);
     setMsg(null);
     try {
-      const r: any = await api(`/imports/${revert.id}/revert`, { json: { reason: revert.reason } });
-      setMsg({ tone: "ok", text: tr(`Đã hoàn tác lần nhập #${r.id}: xóa ${r.counts?.reverted ?? 0} bản ghi. Kỳ bị ảnh hưởng cần tính lại; báo cáo cũ giữ nguyên snapshot.`,
-        `Import #${r.id} reverted: ${r.counts?.reverted ?? 0} records deleted. Recalculate affected periods; earlier reports keep their snapshot.`) });
+      const r = await api<{ id: number; counts?: { reverted?: number } }>(`/imports/${revert.id}/revert`, { json: { reason: revert.reason } });
+      setMsg({ tone: "ok", text: message("import.import-reverted-records-deleted-recalculate", r.id, r.counts?.reverted ?? 0) });
       setRevert(null);
       refresh();
     } catch (x) {
-      setMsg({ tone: "bad", text: errorText(x) });
+      setMsg({ tone: "bad", text: errorMessage(x) });
     } finally {
       setBusy(false);
     }
   }
   return (
     <>
-      {mode.hosted && <Notice>{tr("Bản demo trực tuyến dùng dữ liệu mẫu. Chọn “Dữ liệu mẫu” trên thanh đầu trang để bắt đầu.", "The hosted demo uses sample data. Select Sample data in the top bar to start.")}</Notice>}
+      {mode.hosted && <Notice>{tr("Bản demo trực tuyến chỉ dùng hồ sơ minh họa. Mở “Dữ liệu mẫu” trên thanh đầu trang để nạp hồ sơ và thử kiểm tra.", "The online demo uses sample records only. Open Sample data in the top bar to load records and try the checks.")}</Notice>}
+      <Card className="flex flex-col gap-3">
+        <h2 className="m-0 text-xl font-semibold">{tr("Tình trạng hồ sơ đã tải", "Uploaded document checklist")}</h2>
+        <p className="m-0 text-sm text-muted">{tr("Danh sách này dựa trên lịch sử nhập tệp. Hồ sơ nhiên liệu, điện sạc, GPS và thuê ngoài chỉ cần khi phù hợp với hoạt động của bạn.", "This checklist uses your file import history. Fuel, charging, GPS and subcontracted records apply only where relevant to your operations.")}</p>
+        <ul className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2 xl:grid-cols-3">
+          {imports.map(({ name, latest, received }) => (
+            <li key={name} className="min-w-0">
+              <a href={`#import-${name}`} className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-control border border-line bg-page px-3 py-2 text-sm no-underline hover:bg-brand-soft">
+                <span className="font-semibold">{documentName(name, lang)}</span>
+                <span className={latest?.error_count && latest.status !== "REVERTED" ? "text-warn" : "text-muted"}>
+                  {latest?.error_count && latest.status !== "REVERTED"
+                    ? tr("Tệp mới nhất cần sửa", "Latest file needs attention")
+                    : received ? tr("Đã có dữ liệu nhập", "Rows imported") : tr("Chưa có dữ liệu nhập", "No rows imported")}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </Card>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {ORDER.map((name, i) => <TemplateCard key={name} n={i + 1} name={name} t={meta.templates[name]} last={jobs.find((j) => j.template === name)} onDone={refresh} sampleOnly={mode.hosted} />)}
+        {imports.map(({ name, latest, received }, i) => <TemplateCard key={name} n={i + 1} name={name} columns={meta.templates[name]} latest={latest} received={received} onDone={refresh} sampleOnly={mode.hosted} />)}
       </div>
       <Card className="flex flex-col gap-3 !p-5">
-        <h2 className="m-0 text-[18px] font-bold">{tr("Lịch sử nhập", "Import history")}</h2>
-        <p className="m-0 text-[13px] text-muted">{tr("Nhập nhầm tệp thì bấm “Hoàn tác”: bản ghi của lần nhập đó bị xóa, tệp gốc và lịch sử vẫn giữ để truy vết.", "Imported the wrong file? Click “Revert”: that import's records are deleted; the original file and history are kept for traceability.")}</p>
-        {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
+        <h2 className="m-0 text-[18px] font-bold">{translate("import.import-history")}</h2>
+        <p className="m-0 text-[13px] text-muted">{translate("import.imported-the-wrong-file-click")}</p>
+        {msg && <Notice tone={msg.tone}>{tr(...msg.text)}</Notice>}
         {revert && (
           <form onSubmit={doRevert} className="flex flex-wrap items-center gap-2 rounded-[10px] bg-page p-3">
-            <b className="text-[14px]">{tr("Hoàn tác lần nhập", "Revert import")} #{revert.id}</b>
+            <b className="text-[14px]">{translate("import.revert-import")} #{revert.id}</b>
             <input autoFocus value={revert.reason} onChange={(e) => setRevert({ ...revert, reason: e.target.value })} className={cx(inputCls, "min-w-[200px] flex-1")}
-              placeholder={tr("Lý do (bắt buộc, ghi vào nhật ký audit)", "Reason (required, written to the audit log)")} aria-label={tr("Lý do hoàn tác", "Revert reason")} />
-            <Button type="submit" variant="danger" busy={busy} disabled={revert.reason.trim().length < 5}>{tr("Hoàn tác", "Revert")}</Button>
-            <Button variant="secondary" onClick={() => setRevert(null)}>{tr("Hủy", "Cancel")}</Button>
+              placeholder={translate("import.reason-required-written-to-the")} aria-label={translate("import.revert-reason")} />
+            <Button type="submit" variant="danger" busy={busy} disabled={revert.reason.trim().length < 5}>{translate("import.revert")}</Button>
+            <Button variant="secondary" onClick={() => setRevert(null)}>{translate("admin.cancel")}</Button>
           </form>
         )}
-        {jobs.length === 0 ? <p className="m-0 text-[14px] text-muted">{tr("Chưa có tệp nào.", "No files yet.")}</p> : (
-          <Table head={["#", "Template", tr("Tệp", "File"), tr("Trạng thái", "Status"), tr("Dòng", "Rows"), tr("Ghi", "Written"), tr("Lỗi", "Errors"), "SHA-256", tr("Lúc", "Time"), ""]}>
+        {jobs.length === 0 ? <p className="m-0 text-[14px] text-muted">{translate("import.no-files-yet")}</p> : (
+          <Table head={["#", tr("Loại hồ sơ", "Document type"), translate("import.file"), translate("admin.status"), translate("import.rows"), translate("import.written"), tr("Cần sửa", "Needs attention"), translate("import.time"), ""]}>
             {jobs.map((j) => (
               <tr key={j.id}>
-                <td>{j.id}</td><td>{j.template}</td><td className="max-w-[200px] truncate">{j.filename}</td><td><StateBadge s={j.status} /></td>
+                <td>{j.id}</td><td>{documentName(j.template, lang)}</td><td className="max-w-[200px] break-all">{j.filename}</td><td><StateBadge s={j.status} /></td>
                 <td>{j.counts?.rows ?? "—"}</td><td>{j.counts?.created ?? 0}</td><td className={j.error_count ? "font-semibold text-bad" : ""}>{j.error_count}</td>
-                <td className="font-mono text-[12px]">{short(j.file_hash)}</td><td className="whitespace-nowrap">{dt(j.created_at)}</td>
+                <td className="whitespace-nowrap">{dt(j.created_at)}</td>
                 <td className="whitespace-nowrap">
                   <span className="flex gap-3">
-                    {j.error_count > 0 && <button className="text-[13px] font-semibold text-brand underline" onClick={() => download(`/imports/${j.id}/errors.csv`, "loi.csv")}>{tr("Tải báo lỗi", "Error report")}</button>}
+                    {j.error_count > 0 && <button className="text-[13px] font-semibold text-brand-ink underline" onClick={() => download(`/imports/${j.id}/errors.csv`, "loi.csv")}>{translate("import.error-report")}</button>}
                     {me?.role !== "VIEWER" && (j.status === "COMPLETED" || j.status === "COMPLETED_WITH_WARNINGS") && (
-                      <button className="inline-flex items-center gap-1 text-[13px] font-semibold text-bad underline" onClick={() => setRevert({ id: j.id, reason: "" })}>{tr("Hoàn tác", "Revert")}</button>
+                      <button className="inline-flex items-center gap-1 text-[13px] font-semibold text-bad underline" onClick={() => setRevert({ id: j.id, reason: "" })}>{translate("import.revert")}</button>
                     )}
                   </span>
+                  <details className="mt-2 text-xs text-muted">
+                    <summary className="cursor-pointer">{tr("Đối chiếu tệp gốc", "Verify source file")}</summary>
+                    <span className="font-mono" title={j.file_hash}>SHA-256 {short(j.file_hash)}</span>
+                  </details>
                 </td>
               </tr>
             ))}
@@ -105,19 +127,21 @@ function Inner() {
   );
 }
 
-function TemplateCard({ n, name, t, last, onDone, sampleOnly }: { n: number; name: string; t: any; last?: any; onDone: () => void; sampleOnly: boolean }) {
-  const { tr, lang } = useI18n();
-  const en = lang === "en" ? EN_TEMPLATE[name] : null;
+function TemplateCard({ n, name, columns, latest, received, onDone, sampleOnly }: {
+  n: number; name: DocumentKind; columns: TemplateColumns; latest?: ImportJob; received?: ImportJob; onDone: () => void; sampleOnly: boolean;
+}) {
+  const { translate, tr, lang } = useI18n();
+  const guide = documents[name];
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
-  const [res, setRes] = useState<any>(null);
-  const [err, setErr] = useState("");
+  const [res, setRes] = useState<ImportJob | null>(null);
+  const [err, setErr] = useState<LocalizedText | null>(null);
   const [retry, setRetry] = useState<{ file: File; id: string } | null>(null);
   async function upload(file?: File, previousId?: string) {
-    if (!file) return;
+    if (!file || sampleOnly) return;
     const id = previousId ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
     setBusy(true);
-    setErr("");
+    setErr(null);
     setRes(null);
     setRetry(null);
     const form = new FormData();
@@ -128,51 +152,70 @@ function TemplateCard({ n, name, t, last, onDone, sampleOnly }: { n: number; nam
       setRes(await api("/imports", { form }));
       onDone();
     } catch (e) {
-      setErr(errorText(e));
+      setErr(errorMessage(e));
       if (e instanceof TypeError) setRetry({ file, id });
     } finally {
       setBusy(false);
     }
   }
-  const shown = res ?? null;
+  const shown = res && latest?.id === res.id && latest.status === "REVERTED"
+    ? null : res ?? (latest?.error_count && latest.status !== "REVERTED" ? latest : null);
   return (
-    <Card className="flex flex-col gap-3 !p-5">
+    <Card id={`import-${name}`} className="motion-reveal flex scroll-mt-24 flex-col gap-3 !p-5">
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col">
-          <span className="text-[13px] font-semibold text-muted">{n <= 5 ? tr(`Bước ${n}`, `Step ${n}`) : tr("Tùy chọn", "Optional")}</span>
-          <b className="text-[16px]">{en?.[0] ?? t.title}</b>
-          <span className="break-all font-mono text-[12.5px] text-muted">{name}.csv</span>
+          <span className="text-[13px] font-semibold text-muted">{n <= 3 ? translate("import.step", n) : tr("Khi có phát sinh", "When applicable")}</span>
+          <h2 className="m-0 text-base font-bold">{tr(guide.name[0], guide.name[1])}</h2>
         </div>
-        {last && <StateBadge s={last.status} />}
+        {latest && <StateBadge s={latest.status} />}
       </div>
-      <div className="flex flex-col gap-1.5 text-[13px]">
-        <Cols label={tr("Cột bắt buộc", "Required")} cols={t.required} strong />
-        {t.optional.length > 0 && <Cols label={tr("Tùy chọn", "Optional")} cols={t.optional} />}
+      <p className="m-0 text-sm leading-relaxed text-muted">{tr(guide.notes[0], guide.notes[1])}</p>
+      {received && <p className="m-0 break-all text-sm text-muted">{tr("Đã nhận tệp", "File received")}: {received.filename}</p>}
+      <div className="flex flex-1 flex-col gap-2 text-sm">
+        <Cols label={tr("Thông tin cần có", "What to include")} cols={columns.required} />
+        {columns.optional.length > 0 && <Cols label={tr("Bổ sung nếu có", "Include if available")} cols={columns.optional} />}
       </div>
-      <p className="m-0 flex-1 text-[13px] leading-relaxed text-muted">{en?.[1] ?? t.notes}</p>
       <div className="flex flex-wrap gap-2">
-        {!sampleOnly && <Button busy={busy} onClick={() => input.current?.click()}>{tr("Chọn tệp", "Choose file")}</Button>}
-        {retry && <Button variant="secondary" disabled={busy} onClick={() => upload(retry.file, retry.id)}>{tr("Thử lại lần nhập", "Retry import")}</Button>}
-        <Button variant="ghost" onClick={() => download(`/templates/${name}.csv`, `${name}.csv`)}>{tr("Tải template", "Download template")}</Button>
-        <input ref={input} type="file" hidden accept=".csv,.xlsx" onChange={(e) => (upload(e.target.files?.[0]), (e.target.value = ""))} />
+        {!sampleOnly && <>
+          <Button busy={busy} onClick={() => input.current?.click()}>{tr("Tải hồ sơ lên", "Upload records")}</Button>
+          {retry && <Button variant="secondary" disabled={busy} onClick={() => upload(retry.file, retry.id)}>{translate("import.retry-import")}</Button>}
+          <input ref={input} type="file" hidden accept=".csv,.xlsx" onChange={(e) => (upload(e.target.files?.[0]), (e.target.value = ""))} />
+        </>}
+        <Button variant="ghost" onClick={() => download(`/templates/${name}.csv`, `${name}.csv`)}>{tr("Tải tệp mẫu", "Download template")}</Button>
       </div>
-      {err && <Notice tone="bad">{err}</Notice>}
+      <details className="rounded-control border border-line px-3">
+        <summary className="min-h-11 cursor-pointer py-2.5 text-sm font-semibold">{tr("Cách điền tệp mẫu", "How to fill in the template")}</summary>
+        <div className="space-y-2 pb-3 text-sm">
+          <p className="m-0 text-muted">{tr("Giữ nguyên tên cột trong tệp mẫu", "Keep the exact template column headers")}: <code>{name}.csv</code></p>
+          <dl className="m-0 grid gap-1">
+            {[...columns.required, ...columns.optional].map((col) => (
+              <div key={col} className="flex flex-wrap items-baseline gap-x-2">
+                <dt className="font-medium">{fieldName(col, lang)}</dt>
+                <dd className="m-0 break-all text-muted"><code>{col}</code></dd>
+              </div>
+            ))}
+          </dl>
+          <p className="m-0 text-muted">{tr(guide.format[0], guide.format[1])}</p>
+        </div>
+      </details>
+      {err && <Notice tone="bad">{tr(...err)}</Notice>}
       {shown && (
         <Notice tone={shown.status === "COMPLETED" ? "ok" : shown.status === "FAILED" ? "bad" : "warn"}
-          title={shown.reused ? tr("Tệp này đã được nhập trước đó: không ghi trùng.", "This file was already imported: nothing duplicated.") : tr(`${shown.counts?.created ?? 0} dòng được ghi, ${shown.error_count} dòng lỗi`, `${shown.counts?.created ?? 0} rows written, ${shown.error_count} rows with errors`)}>
-          {shown.errors.slice(0, 6).map((e: any, i: number) => <div key={i}>{tr("Dòng", "Row")} {e.row}: {e.message}</div>)}
-          {shown.error_count > 6 && <div>{tr(`… và ${shown.error_count - 6} dòng khác (tải báo lỗi ở bảng dưới).`, `… and ${shown.error_count - 6} more (download the error report below).`)}</div>}
+          title={shown.reused ? translate("import.this-file-was-already-imported") : translate("import.rows-written-rows-with-errors", shown.counts?.created ?? 0, shown.error_count)}>
+          {shown.errors.slice(0, 6).map((e, i) => <div key={i}>{e.row > 0 ? `${translate("import.row")} ${e.row}` : tr("Tệp", "File")}: {plainImportIssue(e, lang)}</div>)}
+          {shown.error_count > 6 && <div>{translate("import.and-more-download-the-error", shown.error_count - 6)}</div>}
         </Notice>
       )}
     </Card>
   );
 }
 
-function Cols({ label, cols, strong }: { label: string; cols: string[]; strong?: boolean }) {
+function Cols({ label, cols }: { label: string; cols: string[] }) {
+  const { lang } = useI18n();
   return (
     <div className="flex flex-wrap items-baseline gap-1">
       <b className="mr-1">{label}:</b>
-      {cols.map((c) => <code key={c} className={cx("break-all rounded px-1.5 py-0.5 font-mono text-[12px]", strong ? "bg-brand-soft text-brand-dark" : "bg-page text-ink")}>{c}</code>)}
+      <span className="min-w-0 text-muted">{cols.map((col) => fieldName(col, lang)).join(" · ")}</span>
     </div>
   );
 }

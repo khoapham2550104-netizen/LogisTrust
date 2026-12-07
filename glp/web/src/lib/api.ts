@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { fmtLang } from "./fmt";
+import type { Lang, LocalizedText } from "./i18n";
 export const API = "/api/v1";
 
 export class ApiError extends Error {
@@ -50,8 +51,7 @@ export async function download(path: string, fallbackName: string, opts: Opts = 
   return res.headers.get("x-content-sha256");
 }
 
-/** Thông báo lỗi của máy chủ viết bằng tiếng Việt; khi giao diện là tiếng Anh thì dịch các mã lỗi thường gặp, còn lại giữ nguyên. */
-const EN: Record<string, string> = {
+const EN: Readonly<Record<string, string>> = {
   no_session: "Your session has expired. Reload the page to start again.",
   forbidden_role: "Your current role is not allowed to do this.",
   bad_code: "Wrong admin code.",
@@ -74,15 +74,43 @@ const EN: Record<string, string> = {
   report_not_reviewed: "Only a report in REVIEW or PUBLISHED can be frozen into a pack.",
   not_in_manifest: "This file is not part of the frozen pack.",
   integrity_error: "A stored pack file failed its SHA-256 check. Download blocked; contact the administrator.",
+  bad_action: "This resolution does not apply to this exception.",
+  empty_file: "The file is empty.",
+  bad_file_signature: "The file is not a valid XLSX workbook.",
+  macro_found: "Files containing macros are not accepted.",
+  bad_encoding: "Save the CSV with UTF-8 encoding.",
+  malware_found: "The file was blocked because it matched a malware signature.",
+  unknown_template: "Unknown import template.",
+  import_id_conflict: "This import identifier is already linked to another file or template.",
+  import_id_unavailable: "The previous import result is not ready yet.",
+  duplicate_plate: "This number plate is already in the fleet. Edit it in Fleet if needed.",
+  unknown_vehicle_type: "Choose an available vehicle type.",
+  unknown_fuel_type: "Choose an available fuel type.",
+  run_not_completed: "Reports can only be created from completed calculations.",
+  not_a_number: "Enter a valid number.",
+  bad_validity: "The end date must be later than the start date.",
+  preview_disabled: "Demo sharing is disabled.",
+  file_scope: "Choose files from the frozen version only.",
+  grant_fields: "Enter the recipient and purpose of sharing.",
+  invite_required: "Use the recipient link to open the dossier.",
+  invalid_invite: "This invitation link is invalid.",
+  grant_denied: "Access has expired, has been revoked or does not include this file.",
+  boundary_double_count: "WTW already includes WTT and TTW. Do not add these boundaries again.",
+  missing_factor: "The selected period has no valid factor for this energy source.",
+  negative_consumption: "Closing stock exceeds opening stock plus purchases. Check your stock figures.",
+  missing_inputs: "Complete the required scenario inputs.",
+  bad_inputs: "Check the scenario inputs. Vehicle count must be positive and costs must not be negative.",
 };
 
-export function errorText(e: any): string {
-  const en = fmtLang() === "en";
+export function errorText(e: unknown, lang: Lang = fmtLang()): string {
+  const en = lang === "en";
   if (e instanceof ApiError) {
-    if (en && e.body?.code && EN[e.body.code]) return EN[e.body.code];
-    if (e.body?.message) return e.body.message;
+    if (en && typeof e.body?.code === "string" && Object.hasOwn(EN, e.body.code)) return EN[e.body.code];
+    if (!en && typeof e.body?.message === "string") return e.body.message;
     if (e.status >= 500) return en ? "Server error. Please try again later." : "Máy chủ gặp lỗi. Hãy thử lại sau.";
   }
   if (e instanceof TypeError) return en ? "Network error. Please try again." : "Mất kết nối mạng. Hãy thử lại.";
   return en ? "The action failed." : "Không thực hiện được.";
 }
+
+export const errorMessage = (error: unknown): LocalizedText => [errorText(error, "vi"), errorText(error, "en")];
