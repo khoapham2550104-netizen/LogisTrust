@@ -8,11 +8,13 @@ export function cx(...c: (string | false | null | undefined)[]) {
 }
 
 type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "ghost" | "danger"; busy?: boolean };
+const buttonCls = "motion-action inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-control px-4 py-2 text-center text-sm font-semibold leading-snug";
+
 export function Button({ variant = "primary", busy, className, children, disabled, ...rest }: BtnProps) {
   const styles = {
     primary: "bg-brand text-white hover:bg-brand-dark border border-brand",
-    secondary: "bg-surface text-ink border border-line hover:border-brand",
-    ghost: "bg-transparent text-brand border border-transparent hover:bg-brand-soft",
+    secondary: "border border-control bg-surface text-ink hover:bg-page",
+    ghost: "border border-transparent bg-transparent text-brand-ink hover:bg-brand-soft",
     danger: "bg-surface text-bad border border-bad-line hover:bg-bad-soft",
   }[variant];
   return (
@@ -20,7 +22,7 @@ export function Button({ variant = "primary", busy, className, children, disable
       type="button"
       {...rest}
       disabled={disabled || busy}
-      className={cx("inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] px-4 text-[15px] font-semibold transition-colors", styles, className)}
+      className={cx(buttonCls, variant === "primary" && "motion-magnetic", styles, className)}
     >
       {busy && <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden />}
       {children}
@@ -29,9 +31,9 @@ export function Button({ variant = "primary", busy, className, children, disable
 }
 
 export function LinkButton({ href, variant = "primary", className, children }: { href: string; variant?: "primary" | "secondary"; className?: string; children: React.ReactNode }) {
-  const styles = variant === "primary" ? "bg-brand !text-white hover:bg-brand-dark" : "bg-surface !text-ink border border-line hover:border-brand";
+  const styles = variant === "primary" ? "bg-brand text-white hover:bg-brand-dark" : "border border-control bg-surface text-ink hover:bg-page";
   return (
-    <Link href={href} className={cx("inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] px-4 text-[15px] font-semibold no-underline", styles, className)}>
+    <Link href={href} className={cx(buttonCls, variant === "primary" && "motion-magnetic", "no-underline", styles, className)}>
       {children}
     </Link>
   );
@@ -39,7 +41,7 @@ export function LinkButton({ href, variant = "primary", className, children }: {
 
 export function Card({ className, children, ...rest }: React.HTMLAttributes<HTMLElement> & { as?: string }) {
   return (
-    <section {...rest} className={cx("min-w-0 rounded-[14px] border border-line bg-surface p-6", className)}>
+    <section {...rest} className={cx("scene-panel motion-sheen min-w-0 rounded-panel border border-line p-4 sm:p-6", className)}>
       {children}
     </section>
   );
@@ -48,9 +50,9 @@ export function Card({ className, children, ...rest }: React.HTMLAttributes<HTML
 export function PageHeader({ title, sub, actions }: { title: string; sub?: React.ReactNode; actions?: React.ReactNode }) {
   return (
     <header className="flex flex-wrap items-center justify-between gap-4">
-      <div className="flex min-w-0 flex-col gap-1.5">
-        <h1 className="m-0 text-[26px] font-bold leading-tight">{title}</h1>
-        {sub && <p className="m-0 text-[15px] text-muted">{sub}</p>}
+      <div className="flex min-w-0 flex-col gap-2">
+        <h1 className="m-0 text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">{title}</h1>
+        {sub && <p className="m-0 max-w-[70ch] text-base text-muted">{sub}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-3">{actions}</div>}
     </header>
@@ -102,7 +104,7 @@ const ICONS: Record<string, React.ReactNode> = {
 
 export function Icon({ name, size = 14, className }: { name: keyof typeof ICONS | string; size?: number; className?: string }) {
   return (
-    <svg aria-hidden width={size} height={size} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className={className}>
+    <svg aria-hidden width={size} height={size} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" className={cx("shrink-0", className)}>
       {ICONS[name]}
     </svg>
   );
@@ -110,7 +112,7 @@ export function Icon({ name, size = 14, className }: { name: keyof typeof ICONS 
 
 export type Tone = "ok" | "warn" | "bad" | "neutral" | "info";
 const TONES: Record<Tone, string> = {
-  ok: "bg-brand-soft text-brand-dark",
+  ok: "bg-brand-soft text-brand-ink",
   warn: "bg-warn-soft text-warn",
   bad: "bg-bad-soft text-bad",
   neutral: "bg-page text-ink",
@@ -119,9 +121,9 @@ const TONES: Record<Tone, string> = {
 
 export function Badge({ tone = "neutral", icon, children, className }: { tone?: Tone; icon?: string; children: React.ReactNode; className?: string }) {
   return (
-    <span className={cx("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[13px] font-semibold", TONES[tone], className)}>
+    <span className={cx("inline-flex max-w-full items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold leading-snug", TONES[tone], className)}>
       {icon && <Icon name={icon} />}
-      {children}
+      <span className="min-w-0 wrap-anywhere">{children}</span>
     </span>
   );
 }
@@ -163,14 +165,14 @@ export function LevelBadge({ level }: { level: string }) {
 export function Progress({ value, className, label }: { value: number; className?: string; label?: string }) {
   return (
     <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value)} aria-label={label} className={cx("h-2 rounded-full bg-brand-soft", className)}>
-      <div className="h-full rounded-full bg-leaf transition-[width]" style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
+      <div className="chart-bar h-full rounded-full bg-leaf" style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
     </div>
   );
 }
 
 export function Field({ label, hint, children, error }: { label: string; hint?: React.ReactNode; children: React.ReactNode; error?: string }) {
   return (
-    <label className="flex flex-col gap-1.5 text-[14px]">
+    <label className="flex min-w-0 flex-col gap-2 text-sm">
       <span className="font-semibold">{label}</span>
       {children}
       {hint && <span className="text-[13px] text-muted">{hint}</span>}
@@ -179,7 +181,7 @@ export function Field({ label, hint, children, error }: { label: string; hint?: 
   );
 }
 
-export const inputCls = "min-h-11 w-full rounded-[10px] border border-line bg-surface px-3 text-[15px] text-ink focus:border-brand focus:outline-none";
+export const inputCls = "min-h-11 w-full rounded-control border border-control bg-surface px-3 py-2 text-base text-ink transition-colors focus:border-focus";
 
 export function Notice({ tone = "info", children, title }: { tone?: "info" | "warn" | "bad" | "ok"; children: React.ReactNode; title?: string }) {
   const s = {
@@ -189,7 +191,7 @@ export function Notice({ tone = "info", children, title }: { tone?: "info" | "wa
     ok: "bg-brand-soft border-ok-line text-ink",
   }[tone];
   return (
-    <div role={tone === "bad" ? "alert" : "status"} className={cx("rounded-[12px] border px-4 py-3 text-[14px] leading-relaxed", s)}>
+    <div role={tone === "bad" ? "alert" : "status"} className={cx("min-w-0 rounded-control border px-4 py-3 text-sm leading-relaxed wrap-anywhere", s)}>
       {title && <p className="m-0 mb-1 font-semibold">{title}</p>}
       {children}
     </div>
@@ -197,27 +199,31 @@ export function Notice({ tone = "info", children, title }: { tone?: "info" | "wa
 }
 
 export function ErrorNote({ error }: { error: any }) {
-  const { tr } = useI18n();
+  const { translate } = useI18n();
   if (!error) return null;
-  return <Notice tone="bad">{typeof error === "string" ? error : tr("Có lỗi xảy ra.", "Something went wrong.")}</Notice>;
+  return <Notice tone="bad">{typeof error === "string" ? error : translate("ui.something-went-wrong")}</Notice>;
 }
 
 export function Loading() {
-  const { tr } = useI18n();
+  const { translate } = useI18n();
   return (
-    <div className="flex items-center gap-3 py-10 text-muted" role="status">
-      <span className="size-5 animate-spin rounded-full border-2 border-brand border-t-transparent" aria-hidden />
-      {tr("Đang tải…", "Loading…")}
+    <div className="scene-panel flex flex-col gap-4 rounded-panel border border-line p-5 text-muted sm:p-6" role="status">
+      {translate("ui.loading")}
+      <div aria-hidden className="grid gap-3">
+        <span className="motion-skeleton h-3 w-2/5 rounded-full bg-line" />
+        <span className="motion-skeleton h-3 w-4/5 rounded-full bg-line" />
+        <span className="motion-skeleton h-3 w-3/5 rounded-full bg-line" />
+      </div>
     </div>
   );
 }
 
 export function Stat({ label, value, sub, tone }: { label: string; value: React.ReactNode; sub?: React.ReactNode; tone?: "bad" | "warn" | "ok" }) {
-  const toneCls = tone === "bad" ? "text-bad" : tone === "warn" ? "text-warn" : tone === "ok" ? "text-brand" : "text-muted";
+  const toneCls = tone === "bad" ? "text-bad" : tone === "warn" ? "text-warn" : tone === "ok" ? "text-brand-ink" : "text-muted";
   return (
-    <div className="flex flex-col gap-1 rounded-[10px] bg-page p-4">
+    <div className="flex min-w-0 flex-col gap-1 rounded-control bg-page p-4">
       <span className="text-[13px] text-muted">{label}</span>
-      <span className="text-[28px] font-bold leading-tight">{value}</span>
+      <span className="text-2xl font-semibold leading-tight tabular-nums wrap-anywhere">{value}</span>
       {sub && <span className={cx("text-[13px] font-semibold", toneCls)}>{sub}</span>}
     </div>
   );
@@ -228,14 +234,15 @@ export function Abbr({ t, title }: { t: string; title: string }) {
 }
 
 export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; wide?: boolean }) {
+  const { translate } = useI18n();
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal aria-label={title} className={cx("max-h-[90vh] w-full overflow-auto rounded-[16px] bg-surface p-6 shadow-xl", wide ? "max-w-3xl" : "max-w-lg")}
+      <div role="dialog" aria-modal aria-label={title} className={cx("motion-pop max-h-[calc(100dvh-2rem)] w-full overflow-auto overscroll-contain rounded-panel border border-line bg-surface p-4 shadow-float sm:p-6", wide ? "max-w-3xl" : "max-w-lg")}
         onKeyDown={(e) => e.key === "Escape" && onClose()}>
-        <div className="mb-4 flex items-start justify-between gap-4">
-          <h2 className="m-0 text-[20px] font-bold">{title}</h2>
-          <button aria-label="Close" onClick={onClose} className="rounded-md p-1 text-muted hover:text-ink">
+        <div className="mb-4 flex items-center justify-between gap-4">
+          <h2 className="m-0 text-xl font-semibold tracking-tight">{title}</h2>
+          <button aria-label={translate("chat.close")} onClick={onClose} className="grid size-11 shrink-0 place-items-center rounded-control text-muted transition-colors hover:bg-page hover:text-ink">
             <Icon name="x" size={18} />
           </button>
         </div>
@@ -294,12 +301,12 @@ export function Logo({ size = 32, inverted }: { size?: number; inverted?: boolea
 }
 
 export function LangSwitch({ className }: { className?: string }) {
-  const { lang, setLang } = useI18n();
+  const { translate, lang, setLang } = useI18n();
   return (
-    <div role="group" aria-label="Ngôn ngữ / Language" className={cx("inline-flex rounded-full border border-line bg-surface p-0.5 text-[13px] font-semibold", className)}>
+    <div role="group" aria-label={translate("shell.language")} data-index={lang === "vi" ? 0 : 1} className={cx("motion-segments inline-grid shrink-0 grid-cols-2 rounded-full border border-control bg-page p-0.5 text-[13px] font-semibold", className)}>
       {(["vi", "en"] as const).map((l) => (
-        <button key={l} aria-pressed={lang === l} onClick={() => setLang(l)} className={cx("rounded-full px-3 py-1.5", lang === l ? "bg-brand text-white" : "text-ink")}>
-          {l === "vi" ? "Tiếng Việt" : "English"}
+        <button key={l} aria-label={l === "vi" ? translate("ui.vietnamese") : translate("ui.english")} aria-pressed={lang === l} onClick={() => setLang(l)} className="motion-segment min-h-11 min-w-11 rounded-full px-2">
+          {l.toUpperCase()}
         </button>
       ))}
     </div>
@@ -307,13 +314,13 @@ export function LangSwitch({ className }: { className?: string }) {
 }
 
 export function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="m-0 rounded-[12px] border border-dashed border-line bg-surface px-4 py-8 text-center text-[15px] text-muted">{children}</p>;
+  return <p className="m-0 rounded-panel bg-page px-4 py-8 text-center text-sm leading-relaxed text-muted">{children}</p>;
 }
 
 export function GainChip({ gain }: { gain: number }) {
-  const { tr } = useI18n();
+  const { translate } = useI18n();
   if (!gain) return null;
-  return <span className="whitespace-nowrap rounded-md bg-brand-soft px-2 py-0.5 text-[13px] font-semibold text-brand">+{String(gain).replace(".", ",")} {tr("điểm", "pts")}</span>;
+  return <span className="whitespace-nowrap rounded-md bg-brand-soft px-2 py-0.5 text-[13px] font-semibold text-brand-ink">+{String(gain).replace(".", ",")} {translate("ui.pts")}</span>;
 }
 
 export type Any = any;

@@ -32,7 +32,7 @@ const P: Record<string, React.ReactNode> = {
 
 export function Ico({ name, size = 18, className }: { name: keyof typeof P | string; size?: number; className?: string }) {
   return (
-    <svg aria-hidden width={size} height={size} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" className={className}>
+    <svg aria-hidden width={size} height={size} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" className={className ? `shrink-0 ${className}` : "shrink-0"}>
       {P[name]}
     </svg>
   );
