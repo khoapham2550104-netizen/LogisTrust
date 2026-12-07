@@ -38,8 +38,8 @@ export function Table({ head, children, className }: { head: React.ReactNode[]; 
 }
 
 const TIER: Record<string, [Tone, string, string]> = {
-  A: ["ok", "Tier A · đo thực", "Tier A · measured"], B: ["info", "Tier B · suất tiêu hao", "Tier B · verified rate"], C: ["neutral", "Tier C", "Tier C"],
-  EST: ["warn", "ESTIMATED", "ESTIMATED"],
+  A: ["ok", "Đo thực tế", "Measured"], B: ["info", "Theo định mức đã xác thực", "Verified rate"], C: ["neutral", "Theo số liệu tham chiếu", "Reference data"],
+  EST: ["warn", "Ước tính", "Estimated"],
 };
 export const TierBadge = ({ tier }: { tier?: string | null }) => {
   const { translate, tr } = useI18n();
@@ -48,7 +48,7 @@ export const TierBadge = ({ tier }: { tier?: string | null }) => {
 };
 
 const SEV: Record<string, [Tone, string, string]> = {
-  HIGH: ["bad", "Nghiêm trọng · chặn tính", "Critical · blocks calculation"], MEDIUM: ["warn", "Cần xem", "Review"], INFO: ["neutral", "Thông tin", "Info"],
+  HIGH: ["bad", "Cần sửa trước khi tính", "Fix before calculating"], MEDIUM: ["warn", "Cần xem", "Review"], INFO: ["neutral", "Ghi chú", "Note"],
 };
 export const SeverityBadge = ({ s }: { s: string }) => {
   const { tr } = useI18n();
@@ -57,7 +57,7 @@ export const SeverityBadge = ({ s }: { s: string }) => {
 };
 
 const STATE: Record<string, [Tone, string, string]> = {
-  DATA_READY: ["ok", "DATA_READY · sẵn sàng tính", "DATA_READY · ready to calculate"], NEEDS_DATA: ["warn", "NEEDS_DATA · còn ngoại lệ", "NEEDS_DATA · open exceptions"],
+  DATA_READY: ["ok", "Sẵn sàng tính", "Ready to calculate"], NEEDS_DATA: ["warn", "Còn thiếu dữ liệu", "Data needed"],
   COMPLETED: ["ok", "Hoàn tất", "Completed"], COMPLETED_WITH_WARNINGS: ["warn", "Hoàn tất, có dòng lỗi", "Completed with row errors"],
   FAILED: ["bad", "Thất bại", "Failed"], REVERTED: ["neutral", "Đã hoàn tác", "Reverted"],
   REVIEWED: ["ok", "Đã duyệt", "Reviewed"], DRAFT: ["neutral", "Nháp", "Draft"], REVIEW: ["info", "Chờ duyệt", "In review"], PUBLISHED: ["ok", "Đã phát hành", "Published"],
@@ -73,10 +73,10 @@ export const StateBadge = ({ s }: { s: string }) => {
 export const stateLabel = (state: string, lang: Lang) => STATE[state]?.[lang === "vi" ? 1 : 2] ?? state;
 
 export function DqiBadge({ dqi }: { dqi?: any }) {
-  const { translate } = useI18n();
-  if (!dqi?.dqi) return <Badge tone="neutral">DQI N/A</Badge>;
+  const { tr } = useI18n();
+  if (!dqi?.dqi) return <Badge tone="neutral">{tr("Chưa có điểm", "Not scored yet")}</Badge>;
   const tone: Tone = dqi.band === "normal" ? "ok" : dqi.band === "warning" ? "warn" : "bad";
-  return <Badge tone={tone}>DQI {vn(dqi.dqi)}{dqi.band === "low" ? translate("bits.low-dqi") : ""}</Badge>;
+  return <Badge tone={tone}>{vn(dqi.dqi)} / 100{dqi.band === "low" ? tr(" · Thấp", " · Low") : ""}</Badge>;
 }
 
 export function Kpi({ label, value, sub }: { label: string; value: React.ReactNode; sub?: React.ReactNode }) {
@@ -90,12 +90,12 @@ export function Kpi({ label, value, sub }: { label: string; value: React.ReactNo
 }
 
 export function TestNotice({ show }: { show?: boolean }) {
-  const { translate } = useI18n();
+  const { tr } = useI18n();
   if (!show) return null;
   return (
     <div className="rounded-[12px] border border-warn-line bg-warn-soft px-4 py-3 text-[14px]">
-      <b>{translate("bits.test-factors-illustrative-only")}</b>{" "}
-      {translate("bits.the-demo-uses-the-specification")}
+      <b>{tr("Số liệu minh họa", "Illustrative figures")}</b>{" · "}
+      {tr("Kết quả dùng để thử luồng. Để phát hành báo cáo, cần tính lại bằng hệ số khí thải thực tế đã được duyệt.", "These results are for trying the workflow. Publishing requires recalculating with approved real emission factors.")}
     </div>
   );
 }

@@ -42,6 +42,7 @@ tasks:
   ui_visual_refinement: DONE(Codex,2026-12-07)
   ui_forest_scroll: DONE(Codex,2026-12-07)
   ui_bilingual_motion: DONE(Codex,2026-12-07)
+  ui_plain_language: DONE(Codex,2026-12-07)
   T0.1: UNK
   T0.2: UNK
   T0.3: UNK
@@ -248,4 +249,5 @@ handoff_log:   # append: date | who | tasks touched | result | next
   - "2026-12-07 | Codex | UI visual refinement from main eb2bdf5 | original light/dark palette, responsive dashboard/forms/tables, static build and tsc pass, 38 Windows API tests pass, browser checks 320–1440 px | local preview"
   - "2026-12-07 | Codex | Forest background and scroll presentation | original 57 color declarations, existing interaction and API expressions matched, static build and tsc pass, 38 Windows API tests pass, verified 320–1440 px | local preview on 8095"
   - "2026-12-07 | Codex | Bilingual UI and motion | 507 matching VI/EN keys, 57 colors and 69 API/file expressions preserved, 26 route-language checks at 320 px, report state and scroll retained, build and TypeScript pass, 38 Windows API tests pass | local preview on 8096"
+  - "2026-12-07 | Codex | Plain-language UI | document checklist and hidden exact CSV headers, grouped quality issues and next steps, clearer report and EV messages; static build, TypeScript, 38 Windows API tests and browser sample checks pass | local preview on 8096; hosted demo unchanged"
 ```

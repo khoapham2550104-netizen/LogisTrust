@@ -24,83 +24,11 @@ export function dataLabel(value: string, lang: Lang) {
   return Object.hasOwn(labels, value) ? labels[value][lang === "vi" ? 0 : 1] : value;
 }
 
-const rowErrors: Readonly<Record<string, string>> = {
-  ambiguous_number: "Number has both a period and a comma. Use one unambiguous decimal separator.",
-  not_a_number: "Enter a valid number.",
-  out_of_range: "Value is outside the allowed range.",
-  bad_datetime: "Use YYYY-MM-DD HH:MM.",
-  required: "A required value is missing.",
-  duplicate_plate: "This plate already exists. Existing data was kept.",
-  unknown_vehicle_type: "Unknown vehicle type.",
-  unknown_fuel_type: "Unknown fuel type.",
-  unknown_vehicle: "The plate is missing from the fleet. Import the vehicle first.",
-  duplicate_leg: "This trip leg already exists.",
-  end_before_start: "End time must be later than start time.",
-  bad_distance_source: "Use GPS, ODO, MAP or MANUAL.",
-  duplicate_waybill: "This waybill already exists.",
-  unknown_trip: "Import the referenced trip first.",
-  unmapped_unit: "Unit not recognised. Use t or kg for mass, or L for fuel.",
-  bad_kind: "Use PURCHASE, CONSUMPTION, STOCK_OPEN or STOCK_CLOSE.",
-  duplicate_invoice: "This invoice has already been imported.",
-  duplicate_row: "This row duplicates an entry in the file.",
-  null_island: "Invalid GPS position at 0,0. The point was skipped.",
-  device_remapped: "This device is already assigned to another vehicle. Update the assignment in Fleet.",
-  unknown_device: "The device has no vehicle assignment. Include the plate in its first row.",
-  duplicate_point: "Duplicate device timestamp. The point was skipped.",
-  bad_period: "Use YYYY-MM for the service period.",
-  duplicate_trip: "This subcontracted trip already exists.",
-  bad_data_source: "Use CARRIER, DEFAULT or NONE.",
-  no_default_factor: "No approved default Tier C intensity. Leave it blank or use the carrier's figure.",
-  missing_columns: "Required columns are missing.",
-  bad_file_type: "Use CSV or XLSX.",
-  bad_encoding: "Use a UTF-8 encoded CSV.",
-  bad_file_signature: "This is not a valid XLSX workbook.",
-  macro_found: "Files containing macros are not accepted.",
-  malware_found: "The file was blocked because it matched a malware signature.",
-  file_too_large: "The file is too large.",
-  empty_file: "The file is empty.",
-};
-
-export function importIssue(issue: { code: string; field?: string; message: string }, lang: Lang) {
-  if (lang === "vi") return issue.message;
-  const detail = Object.hasOwn(rowErrors, issue.code) ? rowErrors[issue.code] : "This row could not be imported.";
-  return issue.field ? `${issue.field} — ${detail}` : detail;
-}
-
 export function exceptionTarget(target: string, lang: Lang) {
   if (lang === "vi") return target;
   return target.replace(/^Chuyến thuê ngoài /, "Subcontracted trip ")
     .replace(/^Chuyến /, "Trip ").replace(/^Xe /, "Vehicle ").replace(/^Vận đơn /, "Waybill ")
     .replace(/^Thuê ngoài /, "Subcontracted ").replace(/^Đồng hồ /, "Meter ").replace(/^Kỳ /, "Period ");
-}
-
-const exceptionDetails: Readonly<Record<string, readonly [RegExp, string]>> = {
-  ROUTE_ESTIMATE: [/^Quãng đường lấy từ (.+), không phải .+\.$/u, "Distance was taken from {0} rather than measured by odometer or GPS."],
-  MASS_MISSING: [/^Leg có hàng /u, "This loaded leg has no waybill or cargo mass (NEEDS_DATA). Add a shipment or confirm the leg was empty. Design payload cannot substitute for cargo mass."],
-  SPECIAL_CARGO: [/^Khai báo hàng đặc thù \((.+)\):/u, "Special cargo ({0}) requires separate legal review. Emissions are still calculated."],
-  GPS_SUSPECT: [/^(\d+) đoạn GPS/u, "{0} implausible GPS segments were excluded because of speeds above 150 km/h or out-of-order timestamps."],
-  GPS_DISTANCE_GAP: [/^Km khai báo trong chuyến (.+?) km, GPS ghi (.+?) km \(lệch (.+?)%, ngưỡng (.+?)%\)/u, "The trip reports {0} km and GPS shows {1} km (gap {2}%, threshold {3}%). Check the odometer or GPS and accept only with an explanation."],
-  SUBCON_NO_INTENSITY: [/^Nhà thầu chưa cung cấp/u, "The carrier has not supplied emission intensity. The trip reports tonne-kilometres only."],
-  UNASSIGNED_ELECTRICITY: [/^(.*?) chưa gắn với xe nào/u, "{0} is not assigned to a vehicle. It stays at depot or organisation level and is excluded from vehicle emissions."],
-  UNASSIGNED_FUEL: [/^(.*?) chưa gắn với xe nào/u, "{0} is not assigned to a vehicle. It stays at depot or organisation level and is excluded from vehicle emissions."],
-  NEGATIVE_STOCK: [/^Tồn cuối lớn hơn/u, "Closing stock exceeds opening stock plus purchases. Check the stock figures or accept an estimate with a reason."],
-  NO_ACTIVITY: [/^Xe chạy (.+?) km trong kỳ nhưng chưa có lượng (.+?) tiêu thụ/u, "The vehicle travelled {0} km in the period with no measured {1} consumption or verified consumption rate."],
-  RATE_OUT_OF_BAND: [/^(.+?), ngoài dải (.+?) của loại (.+?)\./u, "{0} is outside the {1} band for {2}. The record is marked SUSPECT and is awaiting review."],
-  MISSING_FACTOR: [/^.*?(DIESEL|GASOLINE|ELECTRICITY).*?$/u, "No valid approved or illustrative factor was found for {0} in this period."],
-};
-
-export function exceptionDetail(code: string, text: string, lang: Lang) {
-  if (lang === "vi") return text;
-  const rule = Object.hasOwn(exceptionDetails, code) ? exceptionDetails[code] : undefined;
-  const match = rule && text.match(rule[0]);
-  if (!rule || !match) return "Check the source data or factor configuration for this exception.";
-  const terms: Readonly<Record<string, string>> = { "bản đồ (ROUTE_ESTIMATE)": "a map estimate (ROUTE_ESTIMATE)", "nhập tay": "manual entry", "điện": "electricity", "nhiên liệu": "fuel" };
-  const detail = rule[1].replace(/\{(\d+)\}/g, (_, i: string) => {
-    const value = match[Number(i) + 1];
-    return dataLabel(Object.hasOwn(terms, value) ? terms[value] : value, lang);
-  });
-  return code === "NO_ACTIVITY" && text.includes("Có hóa đơn mua") ?
-    `${detail} A purchase invoice does not record consumption. Provide opening and closing stock or an issue log.` : detail;
 }
 
 const demoWords: Readonly<Record<string, string>> = {
@@ -131,7 +59,7 @@ const plans: Readonly<Record<string, { topic: string; signal: RegExp; reading: s
   },
   "Chất lượng dữ liệu": {
     topic: "Data quality", signal: /^(.+?)% phát thải/, reading: "Estimates account for {0}% of emissions",
-    suggestion: "Collect fuel issue logs or opening and closing stock records for estimated vehicles to use Tier A.",
+    suggestion: "Gather fuel issue slips or opening and closing stock records to replace estimates.",
   },
 };
 
@@ -141,7 +69,11 @@ function englishNumber(text: string) {
 }
 
 export function improvementText(item: PlanItem, lang: Lang): PlanItem {
-  if (lang === "vi") return item;
+  if (lang === "vi") {
+    if (item.topic === "Chất lượng dữ liệu") return { ...item, suggestion: "Xin phiếu cấp phát nhiên liệu hoặc sổ tồn đầu và cuối kỳ để thay số ước tính bằng số có chứng từ." };
+    if (item.topic === "Điện hóa") return { ...item, topic: "Thử đổi sang xe điện", suggestion: "Mở mục Thử xe điện để so sánh. Chuẩn bị báo giá xe và bộ sạc cùng hệ số khí thải điện lưới đã duyệt." };
+    return item;
+  }
   const plan = Object.hasOwn(plans, item.topic) ? plans[item.topic] : undefined;
   if (!plan) return { topic: "Improvement opportunity", signal: "See the underlying records for this period", suggestion: "Review the supporting fleet data." };
   const match = item.signal.match(plan.signal);

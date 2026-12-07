@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Ico } from "@/components/icons";
 import { RunMeta, Shell } from "@/components/Shell";
+import { TestNotice } from "@/components/bits";
 import { Button, Card, cx, LinkButton, Loading, Notice } from "@/components/ui";
 import { api, download, errorText, errorMessage } from "@/lib/api";
 import { useApp } from "@/lib/app";
@@ -28,9 +29,9 @@ export default function Home() {
     </button>
   );
   return (
-    <Shell eyebrow={translate("overview.operations-overview")} title={translate("overview.your-fleet-at-a-glance")} crumb={translate("overview.overview")}
+    <Shell eyebrow={translate("overview.operations-overview")} title={run ? tr("Kết quả vận hành", "Fleet results") : translate("overview.your-fleet-at-a-glance")} crumb={translate("overview.overview")}
       sub={translate("overview.measure-the-impact-of-your")}
-      actions={run ? exportBtn : undefined} meta={run ? <RunMeta r={run} /> : undefined}>
+      actions={run ? exportBtn : undefined}>
       {error ? <Notice tone="bad">{errorText(error)}</Notice>
         : !d ? <Loading />
           : !d.latest ? <Onboarding counts={d.counts} />
@@ -62,16 +63,16 @@ function Onboarding({ counts }: { counts: any }) {
   }
   const steps = [
     ["upload", translate("overview.import-data"), translate("overview.fleet-trips-waybills-fuel-charging")],
-    ["shield", translate("overview.score-quality"), translate("overview.reconcile-resolve-exceptions-with-reasons")],
-    ["report", translate("overview.calculate-and-report"), translate("overview.glec-iso-14083-emissions-on")],
-    ["bank", translate("overview.green-finance-dossier"), translate("overview.ev-replacement-scenario-and-an")],
+    ["shield", tr("Kiểm tra dữ liệu", "Check data"), tr("Xem hồ sơ còn thiếu và cách bổ sung.", "See which records are missing and how to complete them.")],
+    ["report", tr("Tính & báo cáo", "Calculate & report"), tr("Tính khí thải từ nhiên liệu và điện đã dùng.", "Calculate emissions from fuel and electricity used.")],
+    ["bank", tr("Thử xe điện", "Try electric vehicles"), tr("So sánh phương án đổi xe và chuẩn bị hồ sơ ngân hàng.", "Compare replacement vehicles and prepare a bank dossier.")],
   ];
   return (
     <>
       <Card className="scene-hero-panel flex flex-col justify-center gap-6 sm:p-8">
         <div className="flex flex-col gap-2">
           <h2 className="m-0 text-xl font-semibold tracking-tight">{hasData ? translate("overview.data-imported-not-calculated-yet") : translate("overview.start-with-your-fleet-data")}</h2>
-          <p className="m-0 max-w-[60ch] text-sm leading-relaxed text-muted">{hasData ? translate("overview.resolve-exceptions-in-data-quality") : translate("overview.import-your-data-or-load")}</p>
+          <p className="m-0 max-w-[60ch] text-sm leading-relaxed text-muted">{hasData ? tr("Mở Kiểm tra dữ liệu để xem chỗ cần bổ sung trước khi tính khí thải.", "Open Check data to see what needs attention before calculating emissions.") : translate("overview.import-your-data-or-load")}</p>
         </div>
         <ol className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2">
           {steps.map(([icon, t, s], i) => (
@@ -84,7 +85,7 @@ function Onboarding({ counts }: { counts: any }) {
         <div className="flex flex-wrap gap-3">
           {!hasData && <Button onClick={sample} disabled={busy}>{busy ? translate("overview.loading-and-calculating-6-periods") : translate("overview.load-sample-and-score")}</Button>}
           <LinkButton href={hasData ? "/quality" : "/import"} variant={hasData ? "primary" : "secondary"}>
-            {hasData ? translate("overview.open-data-quality") : translate("overview.import-your-data")}
+            {hasData ? tr("Kiểm tra dữ liệu", "Check data") : translate("overview.import-your-data")}
           </LinkButton>
         </div>
         {err && <Notice tone="bad">{tr(...err)}</Notice>}
@@ -105,30 +106,35 @@ function Kpi({ label, value, unit, sub, subTone }: { label: string; value: strin
 }
 
 function Dashboard({ d, run, report }: { d: any; run: any; report?: any }) {
-  const { translate } = useI18n();
+  const { translate, tr } = useI18n();
   const t = run.results.total;
   const kgv = Number(t.kgco2e);
   const big = kgv >= 1000;
   const dq = run.dqi;
   const comp = dq?.components ?? {};
   const checks = [
-    { ok: !!dq?.dqi && Number(dq.dqi) >= 80, text: dq?.dqi ? translate("overview.dqi-100-publish-threshold-80", vn(dq.dqi)) : translate("overview.no-dqi-yet") },
+    { ok: !!dq?.dqi && Number(dq.dqi) >= 80, text: dq?.dqi ? tr(`Điểm chất lượng dữ liệu ${vn(dq.dqi)}/100. Cần ít nhất 80 để phát hành.`, `Data quality score ${vn(dq.dqi)}/100. Publishing requires at least 80.`) : tr("Chưa có điểm chất lượng dữ liệu", "Data quality has not been scored yet") },
     { ok: !!report, text: report ? translate("overview.emission-baseline-and-report-ready") : translate("overview.no-report-for-this-period") },
-    { ok: d.counts.imports > 0, text: translate("overview.source-documents-with-sha-256") },
-    { ok: !run.uses_test_factors, text: run.uses_test_factors ? translate("overview.still-using-test-factors-approved") : translate("overview.approved-emission-factors") },
+    { ok: d.counts.imports > 0, text: d.counts.imports > 0 ? tr("Đã có tệp chứng từ gốc", "Source files available") : tr("Chưa có tệp chứng từ gốc", "No source files yet") },
+    { ok: !run.uses_test_factors, text: run.uses_test_factors ? tr("Cần hệ số khí thải thực tế đã được duyệt", "Approved real emission factors needed") : translate("overview.approved-emission-factors") },
   ];
   return (
     <>
+      <TestNotice show={run.uses_test_factors} />
       <GreenCard checks={checks} />
       <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3 xl:gap-6">
-        <Kpi label={translate("overview.total-co2e-glec")} value={big ? vn(kgv / 1000, 1) : vn(kgv, 0)} unit={big ? translate("overview.t-co2e") : "kgCO2e"} sub={translate("overview.well-to-wheel-road-freight")} />
-        <Kpi label="Data Quality Index (DQI)" value={dq?.dqi ? vn(dq.dqi, 1) : "N/A"} unit="/ 100" subTone="ok"
+        <Kpi label={tr("Tổng khí thải quy đổi", "Total emissions")} value={big ? vn(kgv / 1000, 1) : vn(kgv, 0)} unit={big ? translate("overview.t-co2e") : "kg CO₂e"} sub={tr("Tính cả khâu sản xuất nhiên liệu và điện", "Includes fuel and electricity production")} />
+        <Kpi label={tr("Chất lượng dữ liệu", "Data quality")} value={dq?.dqi ? vn(dq.dqi, 1) : "—"} unit="/ 100" subTone="ok"
           sub={translate("overview.completeness-estimated", vn(comp.completeness, 0), vn(t.estimated_share_pct, 1))} />
-        <Kpi label={translate("overview.transport-activity")} value={vn(t.tkm, 0)} unit="tkm"
+        <Kpi label={tr("Hàng đã chở theo quãng đường", "Freight moved over distance")} value={vn(t.tkm, 0)} unit={tr("tấn × km", "tonnes × km")}
           sub={translate("overview.trips-vehicles-km", run.results.by_trip.length, run.results.by_vehicle.length, vn(t.vehicle_km, 0))} />
       </div>
       <Trend trend={d.trend} period={run.period} />
       <Trips run={run} />
+      <details className="rounded-panel border border-line bg-surface p-4">
+        <summary className="cursor-pointer text-sm font-semibold">{tr("Chi tiết phương pháp và lần tính", "Method and calculation details")}</summary>
+        <div className="mt-3"><RunMeta r={run} /></div>
+      </details>
     </>
   );
 }
@@ -244,7 +250,7 @@ function Trips({ run }: { run: any }) {
         <table className="w-full min-w-[768px] border-collapse text-left text-sm">
           <thead>
             <tr className="bg-page text-xs text-muted">
-              {[translate("overview.trip-vehicle"), translate("overview.route"), translate("overview.distance"), translate("overview.activity"), "CO2e · WTW", translate("overview.data-source"), translate("admin.status")].map((h) => <th key={h} scope="col" className="px-3 py-3 font-semibold">{h}</th>)}
+              {[translate("overview.trip-vehicle"), translate("overview.route"), translate("overview.distance"), tr("Hàng đã chở (tấn × km)", "Freight moved (tonnes × km)"), tr("Khí thải (kg CO₂e)", "Emissions (kg CO₂e)"), translate("overview.data-source"), translate("admin.status")].map((h) => <th key={h} scope="col" className="px-3 py-3 font-semibold">{h}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -253,7 +259,7 @@ function Trips({ run }: { run: any }) {
                 <td className="px-3 py-3"><b className="text-brand-ink">{t.trip_ref}</b><span className="block text-[12px] text-muted">{t.plate}</span></td>
                 <td className="px-3 py-3">{t.route || "—"}</td>
                 <td className="px-3 py-3 tabular-nums">{vn(t.km, 0)} km</td>
-                <td className="px-3 py-3 tabular-nums">{vn(t.tkm, 0)} tkm</td>
+                <td className="px-3 py-3 tabular-nums">{vn(t.tkm, 0)}</td>
                 <td className="px-3 py-3 tabular-nums">{vn(t.kgco2e, 1)} kg</td>
                 <td className="px-3 py-3">{t.source}</td>
                 <td className="px-3 py-3">

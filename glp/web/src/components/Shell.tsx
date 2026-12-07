@@ -14,8 +14,8 @@ import { Button, cx, inputCls, LangSwitch, Loading, Notice } from "./ui";
 const NAV: { group: [string, string]; items: [string, string, string, string][] }[] = [
   { group: ["Không gian làm việc", "Workspace"], items: [
     ["/", "Tổng quan", "Overview", "dashboard"], ["/import", "Nhập dữ liệu", "Data import", "upload"], ["/fleet", "Đội xe", "Fleet", "truck"],
-    ["/operations", "Chuyến & nhiên liệu", "Trips & fuel", "route"], ["/quality", "Chất lượng dữ liệu", "Data quality", "shield"],
-    ["/reports", "Báo cáo", "Reports", "report"], ["/readiness", "Tài trợ xanh", "Green finance", "bank"], ["/settings", "Cài đặt", "Settings", "settings"],
+    ["/operations", "Chuyến & nhiên liệu", "Trips & fuel", "route"], ["/quality", "Kiểm tra dữ liệu", "Check data", "shield"],
+    ["/reports", "Tính & báo cáo", "Calculate & report", "report"], ["/readiness", "Thử xe điện", "Try electric vehicles", "bank"], ["/settings", "Cài đặt", "Settings", "settings"],
   ] },
   { group: ["Tham chiếu", "Reference"], items: [
     ["/methods", "Phương pháp & hệ số", "Methods & factors", "method"], ["/admin", "Quản trị hệ số", "Factor admin", "key"],
