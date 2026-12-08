@@ -8,7 +8,7 @@ export function cx(...c: (string | false | null | undefined)[]) {
 }
 
 type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "ghost" | "danger"; busy?: boolean };
-const buttonCls = "motion-action inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-control px-4 py-2 text-center text-sm font-semibold leading-snug";
+const buttonCls = "motion-action inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-control px-4 py-2 text-center text-sm font-bold leading-snug";
 
 export function Button({ variant = "primary", busy, className, children, disabled, ...rest }: BtnProps) {
   const styles = {
@@ -51,8 +51,8 @@ export function PageHeader({ title, sub, actions }: { title: string; sub?: React
   return (
     <header className="flex flex-wrap items-center justify-between gap-4">
       <div className="flex min-w-0 flex-col gap-2">
-        <h1 className="m-0 text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">{title}</h1>
-        {sub && <p className="m-0 max-w-[70ch] text-base text-muted">{sub}</p>}
+        <h1 className="display-heading m-0 text-2xl sm:text-3xl">{title}</h1>
+        {sub && <p className="m-0 max-w-[70ch] text-base font-medium text-muted">{sub}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-3">{actions}</div>}
     </header>
@@ -222,8 +222,8 @@ export function Stat({ label, value, sub, tone }: { label: string; value: React.
   const toneCls = tone === "bad" ? "text-bad" : tone === "warn" ? "text-warn" : tone === "ok" ? "text-brand-ink" : "text-muted";
   return (
     <div className="flex min-w-0 flex-col gap-1 rounded-control bg-page p-4">
-      <span className="text-[13px] text-muted">{label}</span>
-      <span className="text-2xl font-semibold leading-tight tabular-nums wrap-anywhere">{value}</span>
+      <span className="text-[13px] font-medium text-muted">{label}</span>
+      <span className="display-kpi text-2xl wrap-anywhere">{value}</span>
       {sub && <span className={cx("text-[13px] font-semibold", toneCls)}>{sub}</span>}
     </div>
   );
@@ -241,7 +241,7 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
       <div role="dialog" aria-modal aria-label={title} className={cx("motion-pop max-h-[calc(100dvh-2rem)] w-full overflow-auto overscroll-contain rounded-panel border border-line bg-surface p-4 shadow-float sm:p-6", wide ? "max-w-3xl" : "max-w-lg")}
         onKeyDown={(e) => e.key === "Escape" && onClose()}>
         <div className="mb-4 flex items-center justify-between gap-4">
-          <h2 className="m-0 text-xl font-semibold tracking-tight">{title}</h2>
+          <h2 className="display-heading m-0 text-xl">{title}</h2>
           <button aria-label={translate("chat.close")} onClick={onClose} className="grid size-11 shrink-0 place-items-center rounded-control text-muted transition-colors hover:bg-page hover:text-ink">
             <Icon name="x" size={18} />
           </button>
@@ -320,7 +320,7 @@ export function Empty({ children }: { children: React.ReactNode }) {
 export function GainChip({ gain }: { gain: number }) {
   const { translate } = useI18n();
   if (!gain) return null;
-  return <span className="whitespace-nowrap rounded-md bg-brand-soft px-2 py-0.5 text-[13px] font-semibold text-brand-ink">+{String(gain).replace(".", ",")} {translate("ui.pts")}</span>;
+  return <span className="mono-metric whitespace-nowrap rounded-md bg-brand-soft px-2 py-0.5 text-[13px] font-bold text-brand-ink">+{String(gain).replace(".", ",")} {translate("ui.pts")}</span>;
 }
 
 export type Any = any;

@@ -14,8 +14,8 @@ export function Bars({ rows, unit, digits = 1 }: { rows: { label: string; value:
           <span className="col-span-2 row-start-2 h-2.5 rounded-full bg-brand-soft sm:col-span-1 sm:row-start-auto">
             <span className="chart-bar block h-full rounded-full bg-leaf" style={{ width: `${(100 * r.value) / max}%` }} />
           </span>
-          <span className="col-start-2 row-start-1 text-right font-semibold tabular-nums sm:col-start-auto sm:row-start-auto">
-            {vn(r.value, digits)}{unit ? ` ${unit}` : ""}{r.note ? <span className="ml-1 font-normal text-muted">{r.note}</span> : null}
+          <span className="mono-metric col-start-2 row-start-1 text-right font-semibold sm:col-start-auto sm:row-start-auto">
+            {vn(r.value, digits)}{unit ? ` ${unit}` : ""}{r.note ? <span className="ml-1 font-sans font-normal text-muted">{r.note}</span> : null}
           </span>
         </li>
       ))}
@@ -76,15 +76,15 @@ export function DqiBadge({ dqi }: { dqi?: any }) {
   const { tr } = useI18n();
   if (!dqi?.dqi) return <Badge tone="neutral">{tr("Chưa có điểm", "Not scored yet")}</Badge>;
   const tone: Tone = dqi.band === "normal" ? "ok" : dqi.band === "warning" ? "warn" : "bad";
-  return <Badge tone={tone}>{vn(dqi.dqi)} / 100{dqi.band === "low" ? tr(" · Thấp", " · Low") : ""}</Badge>;
+  return <Badge tone={tone} className="mono-metric">{vn(dqi.dqi)} / 100{dqi.band === "low" ? tr(" · Thấp", " · Low") : ""}</Badge>;
 }
 
 export function Kpi({ label, value, sub }: { label: string; value: React.ReactNode; sub?: React.ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-1 rounded-panel border border-line bg-surface p-4">
-      <span className="text-[13px] text-muted">{label}</span>
-      <span className="text-2xl font-semibold leading-tight tabular-nums wrap-anywhere">{value}</span>
-      {sub && <span className="text-[13px] text-muted">{sub}</span>}
+      <span className="text-[13px] font-medium text-muted">{label}</span>
+      <span className="display-kpi text-2xl wrap-anywhere">{value}</span>
+      {sub && <span className="text-[13px] font-medium text-muted">{sub}</span>}
     </div>
   );
 }

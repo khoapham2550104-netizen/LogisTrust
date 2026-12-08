@@ -29,13 +29,13 @@ export const ROLE_NAME: Record<string, [string, string]> = {
 
 type ShellProps = {
   title: string; eyebrow?: string; sub?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode;
-  needsPeriod?: boolean; meta?: React.ReactNode; crumb?: string;
+  needsPeriod?: boolean; meta?: React.ReactNode; crumb?: string; hero?: React.ReactNode;
 };
 
 const SIDEBAR_KEY = "glp-sidebar";
 const norm = (p: string) => (p.length > 1 ? p.replace(/\/$/, "") : p);
 
-export function Shell({ title, eyebrow, sub, actions, children, needsPeriod, meta, crumb }: ShellProps) {
+export function Shell({ title, eyebrow, sub, actions, children, needsPeriod, meta, crumb, hero }: ShellProps) {
   const { org, me, failed, period, periods } = useApp();
   const { translate, tr } = useI18n();
   const path = usePathname();
@@ -95,7 +95,7 @@ export function Shell({ title, eyebrow, sub, actions, children, needsPeriod, met
             className="hidden size-11 shrink-0 place-items-center rounded-control text-muted transition-colors hover:bg-page hover:text-ink lg:grid">
             <Ico name="panel" size={20} />
           </button>
-          <Link href="/" aria-label="LogisTrust" className="flex min-h-11 min-w-8 shrink-0 items-center gap-2 rounded-control font-bold tracking-tight text-ink no-underline sm:text-lg">
+          <Link href="/" aria-label="LogisTrust" className="font-display flex min-h-11 min-w-8 shrink-0 items-center gap-2 rounded-control font-extrabold tracking-tight text-ink no-underline sm:text-lg">
             <BrandMark /> <span className="hidden min-[420px]:inline">LogisTrust</span>
           </Link>
           <nav aria-label={translate("shell.breadcrumb")} className="flex min-w-0 flex-1 items-center text-sm text-muted">
@@ -139,19 +139,34 @@ export function Shell({ title, eyebrow, sub, actions, children, needsPeriod, met
         <div className="min-w-0 flex-1">
           {me?.tester && <TesterBanner />}
           <main id="main-content" tabIndex={-1} data-overview={overview || undefined} className="scene-main mx-auto pb-24 pt-4 sm:pt-8">
-            <div ref={introRef} className={cx("scene-intro flex flex-wrap items-end justify-between gap-x-6 gap-y-5", overview && "lg:flex-col lg:flex-nowrap lg:items-start lg:justify-center")}>
-              <div className={cx("flex min-w-0 max-w-3xl flex-col gap-3", !overview && "flex-[1_1_420px]")}>
-                {eyebrow && <span className={cx("text-xs font-semibold tracking-wide", overview ? "text-ink" : "text-brand-ink")}>{eyebrow}</span>}
-                <h1 className="scene-title motion-headline m-0 wrap-anywhere font-semibold"><span>{title}</span></h1>
-                {sub && <p className={cx("motion-intro-copy m-0 max-w-[62ch] text-base leading-relaxed", overview ? "text-ink" : "text-muted")}>{sub}</p>}
-              </div>
-              {(periods.length > 0 || actions) && (
-                <div className="motion-intro-actions flex min-w-0 max-w-full flex-wrap items-center gap-2">
-                  {periods.length > 0 && <PeriodPicker />}
-                  {actions}
+            {hero ? (
+              <>
+                {(periods.length > 0 || actions) && (
+                  <div className="overview-toolbar flex flex-wrap items-center justify-between gap-3 rounded-panel border border-line px-4 py-3 sm:px-5">
+                    <span className="kicker">{eyebrow ?? title}</span>
+                    <div className="motion-intro-actions flex min-w-0 max-w-full flex-wrap items-center gap-2">
+                      {periods.length > 0 && <PeriodPicker />}
+                      {actions}
+                    </div>
+                  </div>
+                )}
+                <div ref={introRef} className="overview-hero-slot min-w-0">{hero}</div>
+              </>
+            ) : (
+              <div ref={introRef} className={cx("scene-intro flex flex-wrap items-end justify-between gap-x-6 gap-y-5", overview && "lg:flex-col lg:flex-nowrap lg:items-start lg:justify-center")}>
+                <div className={cx("flex min-w-0 max-w-3xl flex-col gap-3", !overview && "flex-[1_1_420px]")}>
+                  {eyebrow && <span className="kicker">{eyebrow}</span>}
+                  <h1 className="scene-title motion-headline m-0 wrap-anywhere"><span>{title}</span></h1>
+                  {sub && <p className={cx("motion-intro-copy m-0 max-w-[62ch] text-base font-medium leading-relaxed", overview ? "text-ink" : "text-muted")}>{sub}</p>}
                 </div>
-              )}
-            </div>
+                {(periods.length > 0 || actions) && (
+                  <div className="motion-intro-actions flex min-w-0 max-w-full flex-wrap items-center gap-2">
+                    {periods.length > 0 && <PeriodPicker />}
+                    {actions}
+                  </div>
+                )}
+              </div>
+            )}
             {me?.role === "VIEWER" && <Notice tone="info">{translate("shell.you-are-a-viewer-you")}</Notice>}
             {failed ? <Notice tone="bad">{translate("shell.cannot-reach-the-server-please")}</Notice>
               : !org ? <Loading />
@@ -178,7 +193,7 @@ function SideContent({ compact, path, orgName }: { compact: boolean; path: strin
       <Link href="/" title="LogisTrust" className={cx("block shrink-0 pb-4 pt-5 text-white no-underline hover:text-white", compact ? "px-0" : "px-5")}>
         <span className={cx("flex items-center gap-2.5", compact && "justify-center")}>
           <BrandMark />
-          {compact ? <span className="sr-only">LogisTrust</span> : <b className="whitespace-nowrap text-[24px] tracking-tight">LogisTrust</b>}
+          {compact ? <span className="sr-only">LogisTrust</span> : <b className="font-display whitespace-nowrap text-[22px] font-extrabold tracking-tight">LogisTrust</b>}
         </span>
       </Link>
       <div aria-hidden className={cx("h-px shrink-0 bg-navy-line", compact ? "mx-4" : "mx-5")} />
@@ -192,7 +207,7 @@ function SideContent({ compact, path, orgName }: { compact: boolean; path: strin
               return (
                 <Link key={href} href={href} aria-current={active ? "page" : undefined} title={compact ? label : undefined}
                   className={cx("flex min-h-11 items-center gap-3 rounded-control border-s-2 py-2 text-sm leading-snug no-underline transition-colors", compact ? "justify-center pe-0" : "ps-3 pe-2",
-                    active ? "border-lime bg-navy-2 font-semibold text-white" : "border-transparent text-on-navy-muted hover:bg-navy-2 hover:text-white")}>
+                    active ? "border-lime bg-navy-2 font-bold text-white" : "border-transparent font-medium text-on-navy-muted hover:bg-navy-2 hover:text-white")}>
                   <span className={cx("shrink-0", active && "text-lime")}><Ico name={icon} /></span>
                   {compact ? <span className="sr-only">{label}</span> : <span className="min-w-0 wrap-anywhere">{label}</span>}
                 </Link>
@@ -204,8 +219,8 @@ function SideContent({ compact, path, orgName }: { compact: boolean; path: strin
       {!compact && (
         <div className="shrink-0 px-3 pb-3">
           <div className="border-t border-navy-line px-3 pt-3">
-            <span className="block text-xs text-on-navy-muted">GLEC v3.3 / ISO 14083</span>
-            <Link href="/methods" className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-lime no-underline hover:underline">
+            <span className="mono-metric block text-xs font-semibold text-on-navy-muted">GLEC v3.3 / ISO 14083</span>
+            <Link href="/methods" className="inline-flex min-h-11 items-center gap-2 text-xs font-bold text-lime no-underline hover:underline">
               {translate("shell.view-methodology")} <Ico name="external" size={13} />
             </Link>
           </div>
@@ -455,8 +470,8 @@ export function RunMeta({ r }: { r: any }) {
   const est = r.results?.total?.estimated_share_pct ?? r.total?.estimated_share_pct;
   return (
     <>
-      <span>GLEC v3.3 / ISO 14083:2023 · {translate("shell.road")}, WTW · {translate("reports.run", r.id)} · {translate("reports.factor-set")} {r.factor_set_version}{r.uses_test_factors ? translate("shell.test-illustrative") : ""}</span>
-      <span>{translate("reports.completeness")} {r.dqi?.components?.completeness ? Math.round(Number(r.dqi.components.completeness)) : "—"}% · {translate("shell.estimated")} {est ? vn(est, 1) : 0}%</span>
+      <span className="mono-metric text-[12.5px]">GLEC v3.3 / ISO 14083:2023 · {translate("shell.road")}, WTW · {translate("reports.run", r.id)} · {translate("reports.factor-set")} {r.factor_set_version}{r.uses_test_factors ? translate("shell.test-illustrative") : ""}</span>
+      <span className="mono-metric text-[12.5px]">{translate("reports.completeness")} {r.dqi?.components?.completeness ? Math.round(Number(r.dqi.components.completeness)) : "—"}% · {translate("shell.estimated")} {est ? vn(est, 1) : 0}%</span>
     </>
   );
 }

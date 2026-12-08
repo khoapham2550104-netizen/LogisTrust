@@ -2,12 +2,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import Link from "next/link";
 import { useState } from "react";
+import { DqiTrajectoryCard } from "@/components/DqiTrajectoryCard";
 import { Ico } from "@/components/icons";
 import { RunMeta, Shell } from "@/components/Shell";
 import { TestNotice } from "@/components/bits";
 import { Button, Card, cx, LinkButton, Loading, Notice } from "@/components/ui";
 import { api, download, errorText, errorMessage } from "@/lib/api";
 import { useApp } from "@/lib/app";
+import type { ApiCalculationRun } from "@/lib/dqi";
 import { monthShort, vn } from "@/lib/fmt";
 import { useI18n, type LocalizedText } from "@/lib/i18n";
 import { useApi } from "@/lib/hooks";
@@ -16,6 +18,7 @@ export default function Home() {
   const { org, period, tick } = useApp();
   const { translate, tr } = useI18n();
   const { data: d, error } = useApi<any>(org ? "/dashboard" : null, [tick]);
+  const { data: allRuns, error: runsError } = useApi<ApiCalculationRun[]>(org ? "/calculation-runs" : null, [tick]);
   const runId = d?.trend.find((t: any) => t.period === period)?.run_id ?? d?.latest?.id ?? null;
   const { data: run } = useApi<any>(runId ? `/calculation-runs/${runId}` : null, [tick]);
   const { data: reports } = useApi<any[]>(run ? `/reports?period=${run.period}` : null, [tick]);
@@ -24,14 +27,18 @@ export default function Home() {
   const exportBtn = (
     <button disabled={!report} title={report ? translate("overview.download-this-period-s-pdf") : translate("overview.no-report-for-this-period")}
       onClick={() => report && download(`/reports/${report.id}/export?format=pdf`, "bao-cao.pdf").catch((e) => setMsg(errorMessage(e)))}
-      className="motion-action motion-magnetic min-h-11 rounded-control border border-[var(--app-hero-control,var(--color-control))] bg-navy px-4 text-sm font-semibold text-white hover:bg-navy-2">
+      className="motion-action motion-magnetic min-h-11 rounded-control border border-[var(--app-hero-control,var(--color-control))] bg-navy px-4 text-sm font-bold text-white hover:bg-navy-2">
       {translate("overview.export-report")}
     </button>
   );
   return (
-    <Shell eyebrow={translate("overview.operations-overview")} title={run ? tr("Kết quả vận hành", "Fleet results") : translate("overview.your-fleet-at-a-glance")} crumb={translate("overview.overview")}
-      sub={translate("overview.measure-the-impact-of-your")}
-      actions={run ? exportBtn : undefined}>
+    <Shell
+      eyebrow={translate("overview.operations-overview")}
+      title={run ? tr("Kết quả vận hành", "Fleet results") : translate("overview.your-fleet-at-a-glance")}
+      crumb={translate("overview.overview")}
+      actions={run ? exportBtn : undefined}
+      hero={<DqiTrajectoryCard runs={allRuns} runsError={runsError} org={d?.org ?? org} activeRunId={run?.id ?? runId ?? null} />}
+    >
       {error ? <Notice tone="bad">{errorText(error)}</Notice>
         : !d ? <Loading />
           : !d.latest ? <Onboarding counts={d.counts} />
@@ -69,20 +76,21 @@ function Onboarding({ counts }: { counts: any }) {
   ];
   return (
     <>
-      <Card className="scene-hero-panel flex flex-col justify-center gap-6 sm:p-8">
+      <Card className="scene-hero-panel flex h-full flex-col gap-6 sm:p-6">
         <div className="flex flex-col gap-2">
-          <h2 className="m-0 text-xl font-semibold tracking-tight">{hasData ? translate("overview.data-imported-not-calculated-yet") : translate("overview.start-with-your-fleet-data")}</h2>
-          <p className="m-0 max-w-[60ch] text-sm leading-relaxed text-muted">{hasData ? tr("Mở Kiểm tra dữ liệu để xem chỗ cần bổ sung trước khi tính khí thải.", "Open Check data to see what needs attention before calculating emissions.") : translate("overview.import-your-data-or-load")}</p>
+          <span className="kicker">{translate("overview.operations-overview")}</span>
+          <h2 className="display-heading m-0 text-xl sm:text-2xl">{hasData ? translate("overview.data-imported-not-calculated-yet") : translate("overview.start-with-your-fleet-data")}</h2>
+          <p className="m-0 max-w-[60ch] text-sm font-medium leading-relaxed text-muted">{hasData ? tr("Mở Kiểm tra dữ liệu để xem chỗ cần bổ sung trước khi tính khí thải.", "Open Check data to see what needs attention before calculating emissions.") : translate("overview.import-your-data-or-load")}</p>
         </div>
         <ol className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2">
           {steps.map(([icon, t, s], i) => (
             <li key={t} className="flex gap-3 rounded-control bg-page p-4">
               <span className="mt-0.5 text-teal-dark"><Ico name={icon} /></span>
-              <span className="min-w-0"><b className="block text-sm font-semibold">{i + 1}. {t}</b><span className="text-sm leading-relaxed text-muted">{s}</span></span>
+              <span className="min-w-0"><b className="block text-sm font-bold">{i + 1}. {t}</b><span className="text-sm font-medium leading-relaxed text-muted">{s}</span></span>
             </li>
           ))}
         </ol>
-        <div className="flex flex-wrap gap-3">
+        <div className="mt-auto flex flex-wrap gap-3 pt-2">
           {!hasData && <Button onClick={sample} disabled={busy}>{busy ? translate("overview.loading-and-calculating-6-periods") : translate("overview.load-sample-and-score")}</Button>}
           <LinkButton href={hasData ? "/quality" : "/import"} variant={hasData ? "primary" : "secondary"}>
             {hasData ? tr("Kiểm tra dữ liệu", "Check data") : translate("overview.import-your-data")}
@@ -98,9 +106,9 @@ function Onboarding({ counts }: { counts: any }) {
 function Kpi({ label, value, unit, sub, subTone }: { label: string; value: string; unit: string; sub: string; subTone?: "ok" }) {
   return (
     <section className="scene-panel motion-sheen motion-reveal flex min-w-0 flex-col gap-3 rounded-panel border border-line p-4 sm:p-6">
-      <span className="text-sm font-medium text-muted">{label}</span>
-      <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1"><b className="text-3xl font-semibold leading-none tracking-tight tabular-nums wrap-anywhere">{value}</b><span className="text-sm text-muted">{unit}</span></span>
-      <span className={cx("text-xs leading-relaxed", subTone === "ok" ? "font-medium text-brand-ink" : "text-muted")}>{sub}</span>
+      <span className="text-sm font-semibold text-muted">{label}</span>
+      <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1"><b className="display-kpi text-3xl text-[var(--color-display-ink)] wrap-anywhere">{value}</b><span className="mono-metric text-sm font-semibold text-muted">{unit}</span></span>
+      <span className={cx("text-xs font-medium leading-relaxed", subTone === "ok" ? "font-semibold text-brand-ink" : "text-muted")}>{sub}</span>
     </section>
   );
 }
@@ -145,17 +153,17 @@ function GreenCard({ checks }: { checks: { ok: boolean; text: string }[] | null 
   const level = !checks ? translate("overview.not-yet") : n === 4 ? translate("overview.high") : n === 3 ? translate("overview.good") : n === 2 ? translate("overview.medium") : translate("overview.low");
   const good = n >= 3;
   return (
-    <section className={cx("scene-summary motion-sheen on-navy flex min-w-0 flex-col gap-4 rounded-panel border border-navy-line p-4 text-white sm:p-8", checks && "scene-hero-panel")}>
-      <p className="m-0 text-xs font-semibold tracking-wide text-lime">{translate("overview.green-finance")}</p>
+    <section className={cx("scene-summary motion-sheen on-navy flex h-full min-w-0 flex-col gap-4 rounded-panel border border-navy-line p-4 text-white sm:p-6", checks && "scene-hero-panel")}>
+      <p className="kicker m-0">{translate("overview.green-finance")}</p>
       <div>
-        <h2 className="m-0 text-lg font-semibold leading-snug">{translate("overview.financing-dossier-readiness")}</h2>
-        <b className={cx("mt-1 block text-3xl leading-tight tracking-tight wrap-anywhere sm:text-4xl", good ? "text-lime" : "text-on-navy-warn")}>{level}</b>
+        <h2 className="display-heading m-0 text-lg leading-snug sm:text-xl">{translate("overview.financing-dossier-readiness")}</h2>
+        <b className={cx("font-display mt-1.5 block text-3xl font-black leading-[1.2] tracking-[-0.02em] wrap-anywhere sm:text-4xl", good ? "text-[var(--color-display-accent)]" : "text-[var(--color-display-warn)]")}>{level}</b>
       </div>
-      <p className="m-0 text-sm leading-relaxed text-on-navy-muted">
+      <p className="m-0 text-sm font-medium leading-relaxed text-on-navy-muted">
         {checks ? translate("overview.how-prepared-your-operating-data") : translate("overview.readiness-is-assessed-once-there")}
       </p>
       {checks && (
-        <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
+        <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm font-medium">
           {checks.map((c) => (
             <li key={c.text} className="flex items-start gap-2.5">
               <span className={cx("mt-1 shrink-0", c.ok ? "text-lime" : "text-on-navy-muted")}><Ico name={c.ok ? "check" : "circle"} size={16} /></span>
@@ -164,10 +172,10 @@ function GreenCard({ checks }: { checks: { ok: boolean; text: string }[] | null 
           ))}
         </ul>
       )}
-      <Link href="/readiness" className="motion-action motion-magnetic mt-auto flex min-h-11 items-center justify-between gap-2 rounded-control border border-lime px-3 py-2 text-sm font-semibold text-lime no-underline hover:bg-navy-2">
+      <Link href="/readiness" className="motion-action motion-magnetic mt-auto flex min-h-11 items-center justify-between gap-2 rounded-control border border-lime px-3 py-2 text-sm font-bold text-lime no-underline hover:bg-navy-2">
         {translate("overview.open-green-finance-dossier")} <Ico name="arrow" />
       </Link>
-      <p className="m-0 text-xs leading-relaxed text-on-navy-muted">{translate("overview.reflects-data-readiness-only-banks")}</p>
+      <p className="m-0 text-xs font-medium leading-relaxed text-on-navy-muted">{translate("overview.reflects-data-readiness-only-banks")}</p>
     </section>
   );
 }
@@ -190,7 +198,7 @@ function Trend({ trend, period }: { trend: any[]; period: string }) {
           <span className="text-[13px] text-muted">{translate("overview.monthly-total-t-co2e")}</span>
         </div>
         {delta !== null && (
-          <span className={cx("rounded-full px-3 py-1 text-[12.5px] font-semibold", delta <= 0 ? "bg-brand-soft text-brand-ink" : "bg-warn-soft text-warn")}>
+          <span className={cx("mono-metric rounded-full px-3 py-1 text-[12.5px] font-bold", delta <= 0 ? "bg-brand-soft text-brand-ink" : "bg-warn-soft text-warn")}>
             {delta > 0 ? "+" : "−"}{vn(Math.abs(delta), 1)}% {translate("overview.vs", Number(prev!.p.split("-")[1]), monthShort(prev!.p))}
           </span>
         )}
@@ -258,9 +266,9 @@ function Trips({ run }: { run: any }) {
               <tr key={t.trip_ref} className="border-t border-line">
                 <td className="px-3 py-3"><b className="text-brand-ink">{t.trip_ref}</b><span className="block text-[12px] text-muted">{t.plate}</span></td>
                 <td className="px-3 py-3">{t.route || "—"}</td>
-                <td className="px-3 py-3 tabular-nums">{vn(t.km, 0)} km</td>
-                <td className="px-3 py-3 tabular-nums">{vn(t.tkm, 0)}</td>
-                <td className="px-3 py-3 tabular-nums">{vn(t.kgco2e, 1)} kg</td>
+                <td className="mono-metric px-3 py-3">{vn(t.km, 0)} km</td>
+                <td className="mono-metric px-3 py-3">{vn(t.tkm, 0)}</td>
+                <td className="mono-metric px-3 py-3">{vn(t.kgco2e, 1)} kg</td>
                 <td className="px-3 py-3">{t.source}</td>
                 <td className="px-3 py-3">
                   <span className={cx("rounded-full px-2.5 py-1 text-[12.5px] font-semibold", t.review ? "bg-warn-soft text-warn" : "bg-brand-soft text-brand-ink")}>{t.review ? translate("overview.review") : translate("overview.matched")}</span>

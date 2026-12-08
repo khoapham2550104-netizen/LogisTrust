@@ -90,7 +90,7 @@
 
 @keyframes headline-reveal {
   from { clip-path: inset(0 0 100%); transform: translate3d(0, 0.56em, 0); }
-  to { clip-path: inset(-0.12em -0.06em -0.16em); transform: none; }
+  to { clip-path: inset(-0.28em -0.08em -0.22em); transform: none; }
 }
 
 @keyframes editorial-rise {
