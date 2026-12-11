@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Ico } from "@/components/icons";
 import { cx, Icon } from "@/components/ui";
 import {
@@ -14,7 +14,6 @@ import {
   type DqiRunPoint,
   type DqiSourceTag,
   findLowestDimension,
-  formatDeltaVisual,
   formatDqiScore,
   getDqiBand,
   runShortLabel,
@@ -71,25 +70,24 @@ const BAND_META: Readonly<
 const SOURCE_META: Readonly<Record<DqiSourceTag, { key: MessageKey; cls: string }>> = {
   "sample-fallback": {
     key: "dqi.source-sample-fallback",
-    cls: "border-line bg-page text-muted",
+    cls: "text-muted",
   },
   "sample-scored": {
     key: "dqi.source-sample-scored",
-    cls: "border-[var(--color-dqi-review-line)] bg-[var(--color-dqi-review-soft)] text-[var(--color-dqi-review)]",
+    cls: "text-[var(--color-dqi-review)]",
   },
   "live-test": {
     key: "dqi.source-live-test",
-    cls: "border-[var(--color-dqi-review-line)] bg-[var(--color-dqi-review-soft)] text-[var(--color-dqi-review)]",
+    cls: "text-[var(--color-dqi-review)]",
   },
   live: {
     key: "dqi.source-live",
-    cls: "border-[var(--color-dqi-ready-line)] bg-[var(--color-dqi-ready-soft)] text-[var(--color-dqi-ready)]",
+    cls: "text-[var(--color-dqi-ready)]",
   },
 };
 
 export function DqiTrajectoryCard({ runs, runsError, org, activeRunId }: Props) {
   const { translate } = useI18n();
-  const gradientId = useId();
   const nodeRefs = useRef<(SVGGElement | null)[]>([]);
   const pillRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -238,28 +236,24 @@ export function DqiTrajectoryCard({ runs, runsError, org, activeRunId }: Props) 
 
   const selectedLabel = runShortLabel(selected, translate);
   const selectedScoreText = formatDqiScore(selected.score);
-  const selectedDeltaAria = deltaDescription(selected, previous);
+  const selectedDeltaText = deltaDescription(selected, previous);
 
   return (
-    <section className="dqi-card motion-sheen flex h-full min-w-0 flex-1 flex-col gap-4 rounded-panel border border-line p-4 sm:p-6">
-      {/* Header: dot-prefixed eyebrow + source tag + two-tone ExtraBold h1 */}
+    <section className="dqi-card flex h-full min-w-0 flex-1 flex-col gap-4 rounded-panel border border-line p-4 sm:p-6">
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="kicker">{translate("dqi.eyebrow")}</span>
           <span
             className={cx(
-              "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold tracking-wide",
+              "text-xs font-semibold",
               sourceMeta.cls,
             )}
           >
             {translate(sourceMeta.key)}
           </span>
         </div>
-        <h1 className="display-heading m-0 py-[0.04em] text-[1.45rem] uppercase leading-[1.22] tracking-[-0.02em] wrap-anywhere sm:text-[1.7rem] xl:text-[1.8rem]">
-          <span>{translate("dqi.title-lead")}</span>{" "}
-          <span className="text-[var(--color-display-accent)]">
-            {translate("dqi.title-accent")}
-          </span>
+        <h1 className="display-heading m-0 text-xl leading-tight wrap-anywhere sm:text-2xl">
+          {translate("dqi.title-lead")} {translate("dqi.title-accent")}
         </h1>
       </div>
 
@@ -283,7 +277,7 @@ export function DqiTrajectoryCard({ runs, runsError, org, activeRunId }: Props) 
                 </b>
                 <span
                   className={cx(
-                    "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold",
+                    "inline-flex items-center gap-1 rounded-control border px-2 py-1 text-xs font-semibold",
                     singleBand.pillCls,
                   )}
                 >
@@ -313,36 +307,18 @@ export function DqiTrajectoryCard({ runs, runsError, org, activeRunId }: Props) 
           </span>
         </div>
 
-        {selected.delta !== null ? (
-          <span
-            title={selectedDeltaAria ?? undefined}
-            aria-label={selectedDeltaAria ?? undefined}
-            className={cx(
-              "mono-metric inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-bold",
-              selected.delta > 0
-                ? "border-[var(--color-dqi-ready-line)] bg-[var(--color-dqi-ready-soft)] text-[var(--color-dqi-ready)]"
-                : selected.delta < 0
-                  ? "border-[var(--color-dqi-review-line)] bg-[var(--color-dqi-review-soft)] text-[var(--color-dqi-review)]"
-                  : "border-line bg-page text-muted",
-            )}
-          >
-            {formatDeltaVisual(selected.delta)}
-          </span>
-        ) : (
-          <span className="mono-metric inline-flex items-center rounded-full border border-line bg-page px-2.5 py-1 text-xs font-bold text-muted">
-            {translate("dqi.baseline-pill")}
-          </span>
-        )}
-
         <span
           className={cx(
-            "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold",
+            "inline-flex items-center gap-1 rounded-control border px-2 py-1 text-xs font-semibold",
             bandMeta.pillCls,
           )}
         >
           <Icon name={bandMeta.icon} size={13} />
           <span>{translate(bandMeta.labelKey)}</span>
         </span>
+        <p className="m-0 basis-full text-xs leading-relaxed text-muted">
+          {selectedDeltaText ?? translate("dqi.baseline-pill")}
+        </p>
       </div>
 
       {/* Interactive Responsive Inline SVG Trajectory Chart */}
@@ -376,13 +352,6 @@ export function DqiTrajectoryCard({ runs, runsError, org, activeRunId }: Props) 
           aria-label={translate("dqi.chart-aria")}
           className="block h-auto w-full overflow-visible select-none"
         >
-          <defs>
-            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--color-dqi-line)" stopOpacity="0.28" />
-              <stop offset="100%" stopColor="var(--color-dqi-line)" stopOpacity="0.02" />
-            </linearGradient>
-          </defs>
-
           {/* Y-axis ticks & subtle horizontal base/top lines */}
           {yTicks.map((tickVal) => {
             const y = yFor(tickVal);
@@ -461,7 +430,7 @@ export function DqiTrajectoryCard({ runs, runsError, org, activeRunId }: Props) 
           </text>
 
           {/* Area fill & trajectory polyline */}
-          {areaPath && <path d={areaPath} fill={`url(#${gradientId})`} />}
+          {areaPath && <path d={areaPath} fill="var(--color-dqi-line)" fillOpacity={0.1} />}
           {linePath && (
             <path
               d={linePath}
@@ -596,7 +565,7 @@ export function DqiTrajectoryCard({ runs, runsError, org, activeRunId }: Props) 
       {/* 5-Dimension DQI v1 Breakdown */}
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="m-0 text-xs font-bold uppercase tracking-[0.08em] text-muted">
+          <h2 className="m-0 text-xs font-semibold text-ink">
             {translate("dqi.breakdown-heading")}
           </h2>
           <span className="mono-metric text-[11.5px] font-semibold text-muted">
@@ -647,7 +616,7 @@ export function DqiTrajectoryCard({ runs, runsError, org, activeRunId }: Props) 
                   className="h-2 overflow-hidden rounded-full bg-page"
                 >
                   <div
-                    className="h-full rounded-full transition-[width] duration-200 ease-out"
+                    className="h-full rounded-full"
                     style={{
                       width: `${val === null ? 0 : Math.max(0, Math.min(100, val))}%`,
                       backgroundColor: dimMeta ? dimMeta.colorVar : "var(--color-line)",

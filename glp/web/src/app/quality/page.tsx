@@ -7,7 +7,7 @@ import { Button, Card, cx, inputCls, Loading, Notice } from "@/components/ui";
 import { api, errorText, errorMessage } from "@/lib/api";
 import { documentName, qualityDescription, qualityGroups, qualityIssue, qualityLocation, type DocumentKind, type QualityItem } from "@/lib/plain";
 import { useApp } from "@/lib/app";
-import { monthLabel, vn } from "@/lib/fmt";
+import { vn } from "@/lib/fmt";
 import { useApi } from "@/lib/hooks";
 import { useI18n, type LocalizedText } from "@/lib/i18n";
 
@@ -54,30 +54,29 @@ function Inner() {
   const dqi = q.preview?.dqi;
   return (
     <>
-      <Card className="flex flex-wrap items-center justify-between gap-4 !p-5">
+      <Card className="flex flex-wrap items-center justify-between gap-3 !p-4">
         <div className="flex flex-col gap-1">
-          <span className="text-[13px] text-muted">{translate("quality.period")} {monthLabel(q.period)}</span>
           <span className="flex flex-wrap items-center gap-2"><StateBadge s={q.state} /> {q.blockers > 0 && <b className="text-bad">{tr(`Cần xử lý ${q.blockers} chỗ trước khi tính`, `${q.blockers} to fix before calculating`)}</b>}</span>
         </div>
-        {q.state === "DATA_READY" ? <Link href="/reports" className="rounded-[10px] bg-brand px-4 py-2.5 font-semibold !text-white no-underline">{translate("quality.go-to-emission-calculation")}</Link>
+        {q.state === "DATA_READY" ? <Link href="/reports" className="motion-action inline-flex min-h-11 items-center rounded-control bg-brand px-4 py-2 text-sm font-semibold !text-white no-underline hover:bg-brand-dark">{translate("quality.go-to-emission-calculation")}</Link>
           : <Link href="/import" className="font-semibold">{tr("Xem danh sách hồ sơ cần nhập", "See the import checklist")}</Link>}
       </Card>
 
       <section className="flex flex-col gap-3">
         <h2 className="m-0 text-[18px] font-bold">{tr("Tình trạng theo từng phần", "What to check by category")}</h2>
-        <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 xl:grid-cols-5">
+        <ul className="m-0 grid list-none gap-2 p-0 min-[360px]:grid-cols-2 xl:grid-cols-5">
           {Object.entries(qualityGroups).map(([group, name]) => {
             const items = open.filter((e) => qualityIssue(e.rule_code).group === group);
             const alerts = items.filter((e) => e.severity !== "INFO");
             const missing = alerts.filter((e) => qualityIssue(e.rule_code).missing).length;
             const review = alerts.length - missing;
             const info = items.length - alerts.length;
-            return <li key={group} className="rounded-panel border border-line bg-surface p-4">
+            return <li key={group} className="rounded-control border border-line bg-surface p-3">
               <h3 className="m-0 text-sm font-semibold">{tr(name[0], name[1])}</h3>
-              <div className="mt-2 space-y-1 text-sm text-muted">
+              <div className="mt-1 space-y-1 text-xs text-muted">
                 {missing > 0 && <p className="m-0 font-semibold text-ink">{tr(`Còn thiếu ở ${missing} chỗ`, `${missing} missing`)}</p>}
                 {review > 0 && <p className="m-0 font-semibold text-ink">{tr(`Cần kiểm tra ${review} chỗ`, `${review} to check`)}</p>}
-                {alerts.length === 0 && <p className="m-0">{tr("Chưa thấy chỗ cần xử lý", "Nothing to fix so far")}</p>}
+                {alerts.length === 0 && <p className="m-0">{tr("Chưa có việc cần xử lý", "No action needed")}</p>}
                 {info > 0 && <p className="m-0">{tr(`${info} ghi chú`, `${info} informational`)}</p>}
               </div>
             </li>;
@@ -88,9 +87,9 @@ function Inner() {
       <section className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="m-0 text-[18px] font-bold">{tr("Hồ sơ cần xem", "Records to review")}</h2>
-          <div data-index={filter === "open" ? 0 : 1} className="motion-segments inline-grid grid-cols-2 rounded-full border border-line bg-surface p-0.5 text-[13px] font-semibold">
+          <div data-index={filter === "open" ? 0 : 1} className="motion-segments inline-grid grid-cols-2 rounded-control border border-line bg-surface p-0.5 text-[13px] font-semibold">
             {(["open", "all"] as const).map((k) => (
-              <button key={k} onClick={() => setFilter(k)} aria-pressed={filter === k} className="motion-segment min-h-11 rounded-full px-3 py-1.5">
+              <button key={k} onClick={() => setFilter(k)} aria-pressed={filter === k} className="motion-segment min-h-11 rounded-control px-3 py-2">
                 {k === "open" ? tr(`Cần xem (${open.length})`, `To review (${open.length})`) : tr(`Tất cả (${q.exceptions.length})`, `All (${q.exceptions.length})`)}
               </button>
             ))}

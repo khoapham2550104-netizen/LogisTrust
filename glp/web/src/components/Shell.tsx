@@ -86,25 +86,25 @@ export function Shell({ title, eyebrow, sub, actions, children, needsPeriod, met
         {translate("shell.skip-to-main-content")}
       </a>
       <header ref={headerRef} className="scene-header no-print sticky top-0 z-30 flex items-center">
-        <div className="scene-frame flex min-w-0 items-center gap-1 px-2.5 sm:gap-3 sm:px-6 xl:px-8">
+        <div className="scene-frame flex min-w-0 items-center gap-1 px-2 sm:gap-3 sm:px-6 xl:px-8">
           <button onClick={() => setDrawer(true)} aria-label={translate("shell.open-menu")} aria-expanded={drawer} className="grid size-11 shrink-0 place-items-center rounded-control text-ink transition-colors hover:bg-page lg:hidden">
-            <Ico name="menu" size={22} />
+            <Ico name="menu" />
           </button>
           <button onClick={toggle} aria-label={collapsed ? translate("shell.expand-sidebar") : translate("shell.collapse-sidebar")} aria-pressed={collapsed}
             title={collapsed ? translate("shell.expand-sidebar") : translate("shell.collapse-sidebar")}
             className="hidden size-11 shrink-0 place-items-center rounded-control text-muted transition-colors hover:bg-page hover:text-ink lg:grid">
-            <Ico name="panel" size={20} />
+            <Ico name="panel" />
           </button>
-          <Link href="/" aria-label="LogisTrust" className="font-display flex min-h-11 min-w-8 shrink-0 items-center gap-2 rounded-control font-extrabold tracking-tight text-ink no-underline sm:text-lg">
+          <Link href="/" aria-label="LogisTrust" className="font-display flex min-h-11 min-w-8 shrink-0 items-center gap-2 rounded-control font-semibold tracking-tight text-ink no-underline sm:text-lg">
             <BrandMark /> <span className="hidden min-[420px]:inline">LogisTrust</span>
           </Link>
           <nav aria-label={translate("shell.breadcrumb")} className="flex min-w-0 flex-1 items-center text-sm text-muted">
             <span aria-hidden className="mx-2 hidden h-5 w-px shrink-0 bg-line sm:block" />
             <span className="sr-only sm:not-sr-only sm:truncate">{crumb ?? (here ? tr(here[1], here[2]) : title)}</span>
           </nav>
-          <nav aria-label={translate("shell.workflow-shortcuts")} data-index={NAV[0].items.slice(4, 7).findIndex(([href]) => norm(path) === href)} className="motion-segments motion-segments-three hidden min-w-0 shrink-0 grid-cols-3 rounded-control p-0.5 xl:grid">
+          <nav aria-label={translate("shell.workflow-shortcuts")} className={cx("hidden min-w-0 shrink-0 grid-cols-3 gap-1", collapsed && "xl:grid")}>
             {NAV[0].items.slice(4, 7).map(([href, vi, en]) => (
-              <Link key={href} href={href} aria-current={norm(path) === href ? "page" : undefined} className="motion-segment inline-flex min-h-11 items-center justify-center rounded-control px-2 text-center text-sm font-medium no-underline">
+              <Link key={href} href={href} aria-current={norm(path) === href ? "page" : undefined} className="workflow-step inline-flex min-h-11 items-center justify-center rounded-control px-2 text-center text-sm font-medium text-ink no-underline hover:bg-page">
                 {tr(vi, en)}
               </Link>
             ))}
@@ -138,12 +138,12 @@ export function Shell({ title, eyebrow, sub, actions, children, needsPeriod, met
         </aside>
         <div className="min-w-0 flex-1">
           {me?.tester && <TesterBanner />}
-          <main id="main-content" tabIndex={-1} data-overview={overview || undefined} className="scene-main mx-auto pb-24 pt-4 sm:pt-8">
+          <main id="main-content" tabIndex={-1} data-overview={overview || undefined} className="scene-main mx-auto pb-24 pt-4 sm:pt-6">
             {hero ? (
               <>
                 {(periods.length > 0 || actions) && (
                   <div className="overview-toolbar flex flex-wrap items-center justify-between gap-3 rounded-panel border border-line px-4 py-3 sm:px-5">
-                    <span className="kicker">{eyebrow ?? title}</span>
+                    <span className="text-sm font-semibold text-ink">{eyebrow ?? title}</span>
                     <div className="motion-intro-actions flex min-w-0 max-w-full flex-wrap items-center gap-2">
                       {periods.length > 0 && <PeriodPicker />}
                       {actions}
@@ -191,9 +191,9 @@ function SideContent({ compact, path, orgName }: { compact: boolean; path: strin
   return (
     <>
       <Link href="/" title="LogisTrust" className={cx("block shrink-0 pb-4 pt-5 text-white no-underline hover:text-white", compact ? "px-0" : "px-5")}>
-        <span className={cx("flex items-center gap-2.5", compact && "justify-center")}>
+        <span className={cx("flex items-center gap-2", compact && "justify-center")}>
           <BrandMark />
-          {compact ? <span className="sr-only">LogisTrust</span> : <b className="font-display whitespace-nowrap text-[22px] font-extrabold tracking-tight">LogisTrust</b>}
+          {compact ? <span className="sr-only">LogisTrust</span> : <b className="font-display whitespace-nowrap text-xl font-semibold tracking-tight">LogisTrust</b>}
         </span>
       </Link>
       <div aria-hidden className={cx("h-px shrink-0 bg-navy-line", compact ? "mx-4" : "mx-5")} />
@@ -206,8 +206,8 @@ function SideContent({ compact, path, orgName }: { compact: boolean; path: strin
               const label = tr(vi, en);
               return (
                 <Link key={href} href={href} aria-current={active ? "page" : undefined} title={compact ? label : undefined}
-                  className={cx("flex min-h-11 items-center gap-3 rounded-control border-s-2 py-2 text-sm leading-snug no-underline transition-colors", compact ? "justify-center pe-0" : "ps-3 pe-2",
-                    active ? "border-lime bg-navy-2 font-bold text-white" : "border-transparent font-medium text-on-navy-muted hover:bg-navy-2 hover:text-white")}>
+                  className={cx("flex min-h-11 items-center gap-3 rounded-control border-s-2 py-2 text-sm leading-snug no-underline transition-colors lg:min-h-9", compact ? "justify-center pe-0" : "ps-3 pe-2",
+                    active ? "border-lime bg-navy-2 font-semibold text-white" : "border-transparent font-medium text-on-navy-muted hover:bg-navy-2 hover:text-white")}>
                   <span className={cx("shrink-0", active && "text-lime")}><Ico name={icon} /></span>
                   {compact ? <span className="sr-only">{label}</span> : <span className="min-w-0 wrap-anywhere">{label}</span>}
                 </Link>

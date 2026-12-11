@@ -27,7 +27,7 @@ export default function Home() {
   const exportBtn = (
     <button disabled={!report} title={report ? translate("overview.download-this-period-s-pdf") : translate("overview.no-report-for-this-period")}
       onClick={() => report && download(`/reports/${report.id}/export?format=pdf`, "bao-cao.pdf").catch((e) => setMsg(errorMessage(e)))}
-      className="motion-action motion-magnetic min-h-11 rounded-control border border-[var(--app-hero-control,var(--color-control))] bg-navy px-4 text-sm font-bold text-white hover:bg-navy-2">
+      className="motion-action min-h-11 rounded-control border border-brand bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark">
       {translate("overview.export-report")}
     </button>
   );
@@ -153,29 +153,28 @@ function GreenCard({ checks }: { checks: { ok: boolean; text: string }[] | null 
   const level = !checks ? translate("overview.not-yet") : n === 4 ? translate("overview.high") : n === 3 ? translate("overview.good") : n === 2 ? translate("overview.medium") : translate("overview.low");
   const good = n >= 3;
   return (
-    <section className={cx("scene-summary motion-sheen on-navy flex h-full min-w-0 flex-col gap-4 rounded-panel border border-navy-line p-4 text-white sm:p-6", checks && "scene-hero-panel")}>
-      <p className="kicker m-0">{translate("overview.green-finance")}</p>
+    <section className={cx("scene-summary flex min-w-0 flex-col gap-4 rounded-panel border border-line p-4 text-ink sm:p-6", checks && "scene-hero-panel")}>
       <div>
-        <h2 className="display-heading m-0 text-lg leading-snug sm:text-xl">{translate("overview.financing-dossier-readiness")}</h2>
-        <b className={cx("font-display mt-1.5 block text-3xl font-black leading-[1.2] tracking-[-0.02em] wrap-anywhere sm:text-4xl", good ? "text-[var(--color-display-accent)]" : "text-[var(--color-display-warn)]")}>{level}</b>
+        <h2 className="display-heading m-0 text-lg leading-snug">{translate("overview.financing-dossier-readiness")}</h2>
+        <b className={cx("mt-2 inline-block rounded-control px-2 py-1 text-xs font-semibold", good ? "bg-brand-soft text-brand-ink" : "bg-page text-muted")}>{level}</b>
       </div>
-      <p className="m-0 text-sm font-medium leading-relaxed text-on-navy-muted">
+      <p className="m-0 text-sm leading-relaxed text-muted">
         {checks ? translate("overview.how-prepared-your-operating-data") : translate("overview.readiness-is-assessed-once-there")}
       </p>
       {checks && (
         <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm font-medium">
           {checks.map((c) => (
-            <li key={c.text} className="flex items-start gap-2.5">
-              <span className={cx("mt-1 shrink-0", c.ok ? "text-lime" : "text-on-navy-muted")}><Ico name={c.ok ? "check" : "circle"} size={16} /></span>
-              <span className={c.ok ? "text-white" : "text-on-navy-muted"}>{c.text}</span>
+            <li key={c.text} className="flex items-start gap-2">
+              <span className={cx("mt-1 shrink-0", c.ok ? "text-brand-ink" : "text-muted")}><Ico name={c.ok ? "check" : "circle"} /></span>
+              <span className={c.ok ? "text-ink" : "text-muted"}>{c.text}</span>
             </li>
           ))}
         </ul>
       )}
-      <Link href="/readiness" className="motion-action motion-magnetic mt-auto flex min-h-11 items-center justify-between gap-2 rounded-control border border-lime px-3 py-2 text-sm font-bold text-lime no-underline hover:bg-navy-2">
+      <Link href="/readiness" className="motion-action flex min-h-11 items-center justify-between gap-2 rounded-control border border-control px-3 py-2 text-sm font-semibold text-brand-ink no-underline hover:bg-brand-soft">
         {translate("overview.open-green-finance-dossier")} <Ico name="arrow" />
       </Link>
-      <p className="m-0 text-xs font-medium leading-relaxed text-on-navy-muted">{translate("overview.reflects-data-readiness-only-banks")}</p>
+      <p className="m-0 border-t border-line pt-3 text-xs leading-relaxed text-muted">{translate("overview.reflects-data-readiness-only-banks")}</p>
     </section>
   );
 }

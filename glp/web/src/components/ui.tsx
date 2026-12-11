@@ -8,7 +8,7 @@ export function cx(...c: (string | false | null | undefined)[]) {
 }
 
 type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "ghost" | "danger"; busy?: boolean };
-const buttonCls = "motion-action inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-control px-4 py-2 text-center text-sm font-bold leading-snug";
+const buttonCls = "motion-action inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-control px-4 py-2 text-center text-sm font-semibold leading-snug";
 
 export function Button({ variant = "primary", busy, className, children, disabled, ...rest }: BtnProps) {
   const styles = {
@@ -102,9 +102,9 @@ const ICONS: Record<string, React.ReactNode> = {
   ),
 };
 
-export function Icon({ name, size = 14, className }: { name: keyof typeof ICONS | string; size?: number; className?: string }) {
+export function Icon({ name, size = 16, className }: { name: keyof typeof ICONS | string; size?: number; className?: string }) {
   return (
-    <svg aria-hidden width={size} height={size} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" className={cx("shrink-0", className)}>
+    <svg aria-hidden width={size} height={size} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" className={cx("shrink-0", className)}>
       {ICONS[name]}
     </svg>
   );
@@ -121,7 +121,7 @@ const TONES: Record<Tone, string> = {
 
 export function Badge({ tone = "neutral", icon, children, className }: { tone?: Tone; icon?: string; children: React.ReactNode; className?: string }) {
   return (
-    <span className={cx("inline-flex max-w-full items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold leading-snug", TONES[tone], className)}>
+    <span className={cx("inline-flex max-w-full items-center gap-1 rounded-control px-2 py-1 text-xs font-semibold leading-snug", TONES[tone], className)}>
       {icon && <Icon name={icon} />}
       <span className="min-w-0 wrap-anywhere">{children}</span>
     </span>
